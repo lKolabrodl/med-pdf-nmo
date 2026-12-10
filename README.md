@@ -76,7 +76,9 @@ const result = await answerQuestion(new Uint8Array(pdfData.slice(0)), {
 });
 ```
 
-The browser entrypoint bundles and registers PDF.js internally. In normal React, Vite, Webpack, and Chrome-extension usage you do not need to import `pdfjs-dist`, configure `GlobalWorkerOptions.workerSrc`, or pass `pdfjsLib` into every call.
+The browser entrypoint uses the modern PDF.js build. For extensions, package `pdfjs-dist/build/pdf.worker.mjs` from the same version (5.7.284) and set `globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc` to its local URL before reading a PDF. Node.js keeps the legacy build.
+
+For older browsers, use the separate `med-pdf-nmo/browser-legacy` entry with `pdfjs-dist/legacy/build/pdf.worker.mjs`.
 
 ## Browser Script Tag
 

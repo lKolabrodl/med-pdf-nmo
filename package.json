@@ -1,6 +1,6 @@
 {
   "name": "med-pdf-nmo",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "type": "module",
   "description": "Browser-first non-LLM predictor for answering NMO medical PDF questions.",
   "main": "./dist/index.js",
@@ -51,14 +51,19 @@
       "default": "./dist/browser-shims/*.js"
     },
     "./dist/med-pdf-nmo.browser.js": "./dist/med-pdf-nmo.browser.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./browser-legacy": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/med-pdf-nmo.browser-legacy.mjs",
+      "default": "./dist/med-pdf-nmo.browser-legacy.mjs"
+    }
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
-    "build": "npm run clean && npm run build:esm && npm run build:browser && npm run build:browser:esm",
+    "build": "npm run clean && npm run build:esm && npm run build:browser && npm run build:browser:esm && npm run build:browser:legacy && node scripts/check-browser-build.mjs",
     "build:esm": "tsc -p tsconfig.package.json",
-    "build:browser": "esbuild src/browser.ts --bundle --format=iife --global-name=MedPdfNmo --outfile=dist/med-pdf-nmo.browser.js --platform=browser --target=es2020 --legal-comments=none",
-    "build:browser:esm": "esbuild src/browser.ts --bundle --format=esm --outfile=dist/med-pdf-nmo.browser.mjs --platform=browser --target=es2020 --legal-comments=none",
+    "build:browser": "esbuild src/browser.ts --bundle --format=iife --global-name=MedPdfNmo --outfile=dist/med-pdf-nmo.browser.js --platform=browser --target=es2020 --legal-comments=none --alias:pdfjs-dist/legacy/build/pdf.mjs=pdfjs-dist/build/pdf.mjs",
+    "build:browser:esm": "esbuild src/browser.ts --bundle --format=esm --outfile=dist/med-pdf-nmo.browser.mjs --platform=browser --target=es2020 --legal-comments=none --alias:pdfjs-dist/legacy/build/pdf.mjs=pdfjs-dist/build/pdf.mjs",
     "prepare": "npm run build",
     "test": "vitest run --maxWorkers=2",
     "typecheck": "tsc --noEmit",
@@ -77,10 +82,11 @@
     "eval:holdout": "tsx scripts/eval.ts --split holdout",
     "eval:external": "tsx scripts/eval.ts --split external",
     "eval:all": "tsx scripts/eval-loo.ts --split all --report-tag all",
-    "eval:loo": "tsx scripts/eval-loo.ts --split all --report-tag loo"
+    "eval:loo": "tsx scripts/eval-loo.ts --split all --report-tag loo",
+    "build:browser:legacy": "esbuild src/browser.ts --bundle --format=esm --outfile=dist/med-pdf-nmo.browser-legacy.mjs --platform=browser --target=es2020 --legal-comments=none --alias:pdfjs-dist/build/pdf.mjs=pdfjs-dist/legacy/build/pdf.mjs"
   },
   "dependencies": {
-    "pdfjs-dist": "^5.7.284"
+    "pdfjs-dist": "5.7.284"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
