@@ -37,6 +37,7 @@ export const DEFAULT_CONFIG = {
   siblingListSingleResolver: true,
   hierarchicalListResolver: true,
   recommendationPropositionResolver: true,
+  scopedMultiRecommendationResolver: true,
   topQuestionChunks: 28,
   evidenceLimit: 8,
 };

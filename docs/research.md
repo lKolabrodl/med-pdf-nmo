@@ -549,3 +549,37 @@ The installed PDF.js type declarations document loading-task/document destroy
 methods. The implementation uses those existing methods; memory reduction is
 not quantified in this round. Corpus regression results are recorded separately
 in evaluation.md and iteration-log.md.
+
+
+## 2026-10-02: scoped multi recommendations (iteration 182)
+
+The next experiment separates a recommendation's audience/conditions from its
+target slot. Earlier broad-window and contrastive-family candidates failed
+because co-occurrence did not establish which condition owned a value. The new
+parser requires the whole question scope, in order, inside one explicit source
+recommendation. It permits the target before or after the audience but refuses
+split scopes, extra source restrictions, numeric/grouped scope syntax and
+conditional target clauses. It does not merge neighboring recommendation lists.
+
+Whole answer phrases must occur in the target slot with conjunctions intact.
+A small case-ending comparison supplements the existing stemmer when it removes
+part of an intact word. Tests use invented workshop instructions and fictional
+item names; no dictionary of corpus answer words is introduced. Scope stopwords
+are retained, and absence from a target is not negative evidence. Supported
+options receive existing-scale structural evidence rather than a forced set.
+
+A new synthetic parenthesis counterexample invalidated the initial scope-token
+implementation before aggregate review. Those jobs were canceled; scope syntax
+that cannot be parsed is now rejected. This prevents A-or-(B-and-C) from being
+identified with (A-or-B)-and-C. Final development reports use r182-scope-final;
+the default flag remains off until the predeclared retention gates pass.
+
+
+Final outcome: retain the scoped resolver enabled by default. It repairs one dev
+multi case, with zero selection/score/confidence changes on all other records.
+Train and both transfer splits are unchanged. Aggregate moves from 2171/2936 to
+2172/2936; the narrow support gate remains intact. This provides one measured
+benefit for explicit audience-to-target binding, with no measured transfer gain.
+Future expansion requires a represented relation (heading ownership or parsed
+condition structure), not relaxed lexical overlap. Full final diagnostics and
+source/config provenance are in the iteration-182 result JSON.

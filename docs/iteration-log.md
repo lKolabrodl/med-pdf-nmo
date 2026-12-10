@@ -1908,3 +1908,80 @@ reduction was not benchmarked. The historical holdout remains a regression set.
 Runtime fingerprint: edfd5e552f45173e1c7496b1218b57a032fbe24a114a4dc3c7611e39d61b6b4e.
 Reports use tag r181-lifecycle. The tracked summary is
 [2026-10-02-lifecycle-results.json](experiments/2026-10-02-lifecycle-results.json).
+
+
+## 2026-10-02 — iteration 182: scoped multi recommendations (accepted)
+
+Predeclared retention rule: improve full dev exact count above 416/523, do not
+reduce train below 1074/1541, then freeze the candidate before transfer. Holdout
+must pass 0.80 and retain at least 460/540; external must retain at least 221/332.
+Do not tune the candidate from transfer errors. If coverage or quality fails,
+reject the candidate and preserve the accepted production default.
+
+The iteration-181 dev report is the fresh baseline. Train/transfer baselines are
+iteration-180 artifacts; lifecycle iteration 181 changed no score logic and
+freshly verified dev/holdout. Candidate starts disabled. It parses only explicit
+recommendation requests for actions, requires the same complete audience and
+condition wording after inflection normalization, and matches whole answer
+phrases inside the target slot. Conjunctions and negation are retained. Numeric
+or complex conditional target expressions abstain. No missing option is treated
+as a contradiction. Synthetic tests precede corpus testing.
+
+
+Preflight correction: after the initial 20 scenarios passed, an independently
+invented condition-grouping test exposed that parenthesized A-or-B-and-C scopes
+could collapse to the same token sequence. Stop the r182-scoped dev/train jobs
+before aggregate review; partial artifacts are excluded. The parser now abstains
+on scope punctuation/operators it does not parse. Re-run the frozen candidate
+under r182-scope-final. The 21 synthetic scenarios and 16 function contracts
+pass. The earlier corpus preflight had zero coverage until a general intact-word
+case-ending comparison repaired a stemmer over-truncation; no word dictionary
+or medical fact was introduced.
+
+
+Frozen development candidate passes the first gate: dev 417/523 (+1 exact,
+no regression), train 1074/1541 (all 1,541 selections/scores/confidence identical).
+Only one dev record changes. Enable the same resolver configuration by default
+before transfer. Reconstructing the previous source fingerprint proves the only
+runtime change since development eval is this flag's default; the effective
+resolved configuration is identical. Repeat dev using defaults, then compare
+holdout/external without selecting further runtime edits from their errors.
+
+Development fingerprint: 75a9b83e8ec4e6afb41c57919d2493654f47bd9ae46cfa1eb159a6345a44e47f.
+Promoted/frozen fingerprint: 800cd8b7120a8ece749c907ae5f322503956910a968dde1164f1182742694a77.
+Final report tag: r182-default.
+
+
+Iteration 182: ACCEPTED, enabled by default after all retention gates passed.
+
+| split | baseline | final | exact gain | regressions |
+| --- | ---: | ---: | ---: | ---: |
+| dev | 416/523 | 417/523 (79.73%) | +1 | 0 |
+| train | 1074/1541 | 1074/1541 (69.70%) | 0 | 0 |
+| holdout regression | 460/540 | 460/540 (85.19%) | 0 | 0 |
+| external transfer | 221/332 | 221/332 (66.57%) | 0 | 0 |
+| all keyed | 2171/2936 | 2172/2936 (73.98%) | +1 | 0 |
+
+Only one multi record changes (15-toxic#33); all remaining 2,935 records retain
+selected IDs/order, raw/calibrated scores and confidence. Single stays
+1612/1945; multi exact becomes 560/991 (56.51%). No runtime edit follows transfer
+inspection. This is a narrow corpus gain, not demonstrated broad generalization.
+
+Fresh default dev exactly matches the development override on all 523 records.
+Train was evaluated with the identical effective config before the verified
+flag-only promotion; its source fingerprint is retained separately, not presented
+as a rerun of promoted source. Fresh holdout and external use the promoted source
+and are fully zero-delta against baseline. All compared labels, group membership,
+PDF/case fingerprints and dependency versions are unchanged.
+
+Validation: 888 tests pass, including 21 nonmedical scenarios and 16 focused
+function contracts; typecheck and Node/browser builds pass. npm run eval and
+npm run eval:holdout exit zero; holdout clears the 0.80 acceptance target.
+Tracked machine-readable results and both source fingerprints:
+[2026-10-02-scoped-multi-results.json](experiments/2026-10-02-scoped-multi-results.json).
+
+Next hypothesis: extend coverage to recommendations expressed as a heading
+followed by a list. First establish explicit heading-to-list ownership and
+preserve audience, conditions and negation across the list. Validate these rules
+on synthetic examples, then measure dev/train before frozen transfer checks.
+The current +1 dev gain does not justify relaxing lexical matching thresholds.

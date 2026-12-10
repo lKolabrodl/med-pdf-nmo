@@ -386,3 +386,27 @@ clear/settle races, page/text/structure/load failures, and cleanup-error
 precedence. The implementation repairs these paths without changing scorer
 weights or selected-set rules. Memory reduction is not benchmarked. The corpus
 comparison and acceptance result are recorded in iteration-log.md.
+
+
+## Iteration 182: explicit scope-to-target binding
+
+One dev multi error is repaired by finding both complete option phrases in the
+target of a single recommendation whose audience and condition match the whole
+question. The previous ranking promoted a nearby distractor over an explicitly
+recommended option. The new resolver supplies target-bound evidence rather than
+lowering the cardinality threshold or treating missing words as contradictions.
+
+The final corpus retains 764 exact errors: 333 single and 431 multi. Dev errors
+fall from 107 to 106; train/holdout/external remain 467/80/111. Every other
+prediction, score and confidence is unchanged. The default dev, holdout and
+external reports and effective-config-equivalent train report cover 2,936 cases.
+
+Coverage is deliberately narrow. A full ordered scope match cannot yet handle
+conditions inherited from headings, paraphrased audiences, numeric eligibility,
+parenthesized condition logic, or lists split across independent recommendations.
+Do not relax these gates by adding a larger text window or matching fewer scope
+words. Next work should explicitly represent parent-heading ownership and
+condition syntax, validate it with synthetic counterexamples, then measure
+incremental dev/train coverage before another frozen transfer evaluation.
+The current gain is only one observed case; it does not demonstrate transfer
+improvement. A new sealed PDF collection remains necessary for that claim.

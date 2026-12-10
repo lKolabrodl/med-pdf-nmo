@@ -4,7 +4,7 @@ import type {
   StructuralResolutionItem,
 } from "../contracts.js";
 import { resolveHierarchicalList } from "../scorers/hierarchical-list/index.js";
-import { resolveRecommendationProposition } from "../scorers/recommendation-proposition/index.js";
+import {resolveRecommendationProposition, resolveScopedMultiRecommendation} from "../scorers/recommendation-proposition/index.js";
 import { resolveRepeatedRecommendationSet } from "../scorers/recommendation-set/index.js";
 import { resolveRiskFactorList } from "../scorers/risk-factor-list/index.js";
 import { resolveSiblingList } from "../scorers/sibling-list/index.js";
@@ -49,6 +49,9 @@ export class StructuralResolverPipeline {
       boundedSiblingListResolution,
       hierarchicalListResolution,
       recommendationPropositionResolution,
+      config.scopedMultiRecommendationResolver
+        ? resolveScopedMultiRecommendation({mode, pages: runtime.pdfText.pages, question, answers})
+        : new Map(),
       repeatedRecommendationSetResolution,
       riskFactorListResolution,
     );

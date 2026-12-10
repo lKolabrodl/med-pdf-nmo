@@ -493,3 +493,34 @@ new blind estimate. All 860 unit/contract tests, typecheck, three builds and
 dataset validation pass. Nineteen new tests exercise failure recovery, complete
 cache invalidation, races and PDF.js resource destruction. See the
 [tracked summary](experiments/2026-10-02-lifecycle-results.json).
+
+
+## Iteration 182 experiment protocol
+
+Keep iteration-181 dev (416/523) and iteration-180 train (1074/1541) as baseline.
+Enable scopedMultiRecommendationResolver only through the experiment override.
+Require a strictly positive dev exact-count gain and no train decrease before
+transfer. Freeze source and resolved config before holdout/external; neither
+exact count may drop below 460/540 and 221/332, respectively. The holdout command
+must also pass its 0.80 acceptance gate. Do not choose a repair from transfer
+errors. Full per-record diffs accompany aggregate metrics.
+
+Canceled r182-scoped reports are excluded after an independent synthetic test
+exposed discarded scope grouping. Final development tag: r182-scope-final.
+The experiment still uses historical observed regression collections; acceptance
+would not establish an unbiased accuracy estimate on new documents.
+
+
+Final iteration 182 passes the predeclared gate: dev 417/523, train 1074/1541,
+holdout 460/540 (acceptance exit zero), external 221/332. Aggregate is 2172/2936.
+Exactly one formerly wrong multi answer is repaired, with no regressions or
+score-only changes elsewhere. All 888 tests and all builds pass.
+
+The default-flag-only promotion is audited by reconstructing the development
+source hash and comparing the entire effective config. Train was run before that
+promotion; default dev is freshly repeated and exactly matches the candidate.
+Holdout/external are freshly run on the frozen promoted source. Both hashes and
+all deltas are preserved in the
+[iteration 182 result](experiments/2026-10-02-scoped-multi-results.json).
+No post-transfer tuning occurs. Independent unseen PDFs remain necessary for a
+blind estimate of the new resolver's generalization.

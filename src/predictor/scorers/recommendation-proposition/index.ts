@@ -6,6 +6,7 @@ import {
   type RecommendationSegment,
 } from "../recommendation-item/index.js";
 import { strictSoftCoverage, tokenHitCount } from "../../text-utils.js";
+export {resolveScopedMultiRecommendation} from "./multi.js";
 
 type AnswerOption = { id: string; text: string };
 

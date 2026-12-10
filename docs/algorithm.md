@@ -442,3 +442,28 @@ keyed records: predictions, scores and confidence are identical to baseline.
 Holdout remains `460/540`; corpus-wide exact remains `2171/2936`. The gain is
 limited to the demonstrated parser counterexamples, with no measured accuracy
 gain claimed on this corpus.
+
+
+## Scoped multi recommendation resolver (iteration 182)
+
+The scopedMultiRecommendationResolver switch adds a document-level multi
+resolver alongside the existing single recommendation-proposition resolver.
+A supported question ends with an explicit recommendation cue and optionally
+one action word. Its preceding audience/conditions must match the complete
+ordered source scope after conservative inflection normalization. The source
+can put that scope before the cue or after the target; mixed placement abstains.
+
+The parser retains conjunctions and negation. It rejects numeric or grouped
+scope expressions and target clauses with restrictions, purposes, exclusions,
+or unsupported punctuation. Whole answer phrases must be contained within a
+single target span without crossing comma or sentence boundaries. Two or more
+supported options are required. Differing matched sets from separate source
+recommendations, or a negative recommendation with that scope, cause abstention.
+
+Supported options receive scoped_multi_recommendation evidence at score 29,
+using the established structural evidence scale. Other scores and the global
+selector are unchanged. A missing option is not a contradiction. The module
+uses no labels, expected count, PDF identity, question id, or clinical dictionary.
+The resolver is enabled by default after passing the iteration-182 retention
+gates: one dev exact gain and no train/holdout/external loss. Coverage remains
+narrow; see iteration-log.md for full provenance and limits.

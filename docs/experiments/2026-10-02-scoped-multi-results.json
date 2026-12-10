@@ -1,0 +1,183 @@
+{
+  "date": "2026-10-02",
+  "iteration": 182,
+  "accepted": true,
+  "note": "Observed regression sets, not blind generalization. Train was evaluated before a verified default-flag-only promotion with identical effective configuration; dev was repeated after promotion.",
+  "promotion": {
+    "developmentSource": "75a9b83e8ec4e6afb41c57919d2493654f47bd9ae46cfa1eb159a6345a44e47f",
+    "finalSource": "800cd8b7120a8ece749c907ae5f322503956910a968dde1164f1182742694a77",
+    "onlyChange": "scopedMultiRecommendationResolver default false -> true",
+    "sameResolvedConfig": true
+  },
+  "resolvedConfig": {
+    "nativePdfStructure": false,
+    "contrastiveOptionFamily": false,
+    "multiRelativeThreshold": 0.84,
+    "multiAbsoluteThreshold": 12,
+    "multiGapThreshold": 0.72,
+    "multiMinAnswers": 2,
+    "multiThirdGapThreshold": 0.45,
+    "multiThirdRelativeThreshold": 0.55,
+    "frozenFeatureRanker": true,
+    "multiCardinalityModel": true,
+    "multiAllOptionsGuard": true,
+    "multiCrowdedTailGuard": true,
+    "pairwiseContrastRanker": true,
+    "structuralClusterAdjustments": true,
+    "singleSpecificityTieBreak": true,
+    "singleTieMaxRawGap": 0.2,
+    "singleTieMinRawRatio": 0.94,
+    "singleTieSpecificityGap": 0.5,
+    "sharedMultiSegmentBoost": true,
+    "countRelationBoost": true,
+    "optionFamilyComparatorGuard": true,
+    "optionFamilyCompactComboGuard": true,
+    "relationTupleResolver": true,
+    "intervalRelationTupleResolver": true,
+    "clauseLocalCountTupleResolver": true,
+    "negationPairClauseResolver": false,
+    "documentTokenRepair": true,
+    "documentTokenRepairMinFrequency": 2,
+    "documentTokenRepairStructuralOnly": true,
+    "explicitOrdinalRangeSetDecoder": true,
+    "siblingListMultiResolver": true,
+    "siblingListSingleResolver": true,
+    "hierarchicalListResolver": true,
+    "recommendationPropositionResolver": true,
+    "scopedMultiRecommendationResolver": true,
+    "topQuestionChunks": 28,
+    "evidenceLimit": 8,
+    "includeSources": false
+  },
+  "splits": {
+    "dev": {
+      "baseline": {
+        "correct": 416,
+        "total": 523,
+        "exactAccuracy": 0.7954
+      },
+      "current": {
+        "correct": 417,
+        "total": 523,
+        "exactAccuracy": 0.7973
+      },
+      "multi": {
+        "correct": 109,
+        "total": 156
+      },
+      "gains": [
+        "15-toxic#33"
+      ],
+      "losses": [],
+      "selectedChanges": [
+        {
+          "id": "15-toxic#33",
+          "before": [
+            "A",
+            "D"
+          ],
+          "after": [
+            "A",
+            "E"
+          ]
+        }
+      ],
+      "scoreOnlyChanges": [],
+      "runtimeSourceFingerprint": "800cd8b7120a8ece749c907ae5f322503956910a968dde1164f1182742694a77"
+    },
+    "train": {
+      "baseline": {
+        "correct": 1074,
+        "total": 1541,
+        "exactAccuracy": 0.697
+      },
+      "current": {
+        "correct": 1074,
+        "total": 1541,
+        "exactAccuracy": 0.697
+      },
+      "multi": {
+        "correct": 281,
+        "total": 540
+      },
+      "gains": [],
+      "losses": [],
+      "selectedChanges": [],
+      "scoreOnlyChanges": [],
+      "runtimeSourceFingerprint": "75a9b83e8ec4e6afb41c57919d2493654f47bd9ae46cfa1eb159a6345a44e47f"
+    },
+    "holdout": {
+      "baseline": {
+        "correct": 460,
+        "total": 540,
+        "exactAccuracy": 0.8519
+      },
+      "current": {
+        "correct": 460,
+        "total": 540,
+        "exactAccuracy": 0.8519
+      },
+      "multi": {
+        "correct": 112,
+        "total": 154
+      },
+      "gains": [],
+      "losses": [],
+      "selectedChanges": [],
+      "scoreOnlyChanges": [],
+      "runtimeSourceFingerprint": "800cd8b7120a8ece749c907ae5f322503956910a968dde1164f1182742694a77"
+    },
+    "external": {
+      "baseline": {
+        "correct": 221,
+        "total": 332,
+        "exactAccuracy": 0.6657
+      },
+      "current": {
+        "correct": 221,
+        "total": 332,
+        "exactAccuracy": 0.6657
+      },
+      "multi": {
+        "correct": 58,
+        "total": 141
+      },
+      "gains": [],
+      "losses": [],
+      "selectedChanges": [],
+      "scoreOnlyChanges": [],
+      "runtimeSourceFingerprint": "800cd8b7120a8ece749c907ae5f322503956910a968dde1164f1182742694a77"
+    }
+  },
+  "aggregate": {
+    "all": {
+      "correct": 2172,
+      "total": 2936,
+      "exactAccuracy": 0.7397820163487738
+    },
+    "single": {
+      "correct": 1612,
+      "total": 1945,
+      "exactAccuracy": 0.8287917737789203
+    },
+    "multi": {
+      "correct": 560,
+      "total": 991,
+      "exactAccuracy": 0.5650857719475277
+    }
+  },
+  "validation": {
+    "syntheticScenarios": 21,
+    "focusedTests": 37,
+    "fullPassedTests": 888,
+    "typecheck": true,
+    "builds": [
+      "Node ESM",
+      "browser IIFE",
+      "browser ESM"
+    ]
+  },
+  "excludedReports": [
+    "r182-scoped"
+  ]
+}
