@@ -72,7 +72,9 @@ const result = await answerQuestion(new Uint8Array(pdfData.slice(0)), {
 });
 ```
 
-Browser entrypoint уже содержит и регистрирует PDF.js внутри пакета. В обычном React, Vite, Webpack или Chrome-extension коде не нужно отдельно импортировать `pdfjs-dist`, настраивать `GlobalWorkerOptions.workerSrc` или передавать `pdfjsLib` в каждый вызов.
+Браузерная версия использует современную сборку PDF.js. В расширении добавьте `pdfjs-dist/build/pdf.worker.mjs` той же версии (5.7.284) в пакет и перед чтением PDF укажите локальный URL файла в `globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc`. В Node.js по-прежнему используется сборка legacy.
+
+Для старых браузеров используйте отдельный модуль `med-pdf-nmo/browser-legacy` с `pdfjs-dist/legacy/build/pdf.worker.mjs`.
 
 ## Подключение через script tag
 

@@ -6,7 +6,7 @@
  * - `dist/med-pdf-nmo.browser.mjs` как браузерный ESM-бандл
  */
 import "./browser-shims/globals.js";
-import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
 import { setPdfJsLib } from "./pdf.js";
 
 setPdfJsLib(pdfjsLib);
