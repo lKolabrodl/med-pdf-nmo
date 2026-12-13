@@ -467,3 +467,16 @@ uses no labels, expected count, PDF identity, question id, or clinical dictionar
 The resolver is enabled by default after passing the iteration-182 retention
 gates: one dev exact gain and no train/holdout/external loss. Coverage remains
 narrow; see iteration-log.md for full provenance and limits.
+
+## BM25 retrieval (iteration 183)
+
+The index stores a map from each token to its matching chunk positions and
+the term frequency at each position. The size of that map gives the document
+frequency. Each search visits the query terms in order, including repeated
+terms, and adds their BM25 contributions only to matching chunks. An empty
+index or a collection of tokenless chunks has no postings to score.
+
+The accumulator uses double precision. Reading positive totals in chunk order
+before a stable descending sort preserves ties, including ties at the result
+limit. Tokenization, BM25 parameters, retrieval limits and answer selection
+are unchanged by the index rewrite.

@@ -2196,3 +2196,64 @@ Merged the scoped multi-answer resolver from `b4ee483` with the quote and tie-br
 | `npm run eval:holdout` | 461/540 | 85.37% | 72.73% |
 
 The holdout regression check passed the 80% threshold. These are previously observed splits. No tuning followed the check. The browser test on a synthetic PDF returned both expected options with `scoped_multi_recommendation` evidence.
+
+## 2026-12-13 — iteration 183, normalization and BM25 retrieval
+
+The control is `1b6c98c` with the default configuration, manifest v8, 48 PDF
+groups and 2,936 keyed questions. A fresh `npm run eval` matched all 523 dev
+records in the integration report, including stored raw and calibrated scores and
+confidence. Exact accuracy was 418/523 (79.92%), with 309/367 single answers
+and 109/156 complete multi-answer sets.
+
+The text experiments ran independently. As in iteration 182, a dev exact
+gain was required before testing a scoring change on other splits. The index
+rewrite required identical ranked search results, identical predictions and
+a lower median search time.
+
+| Dev variant | Exact | Single | Multi exact | Changed selections | Fixed | Broken |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 418/523 | 309/367 | 109/156 | — | — | — |
+| Fold multi-letter stop words | 417/523 | 307/367 | 110/156 | 25 | 8 | 9 |
+| Normalize question prefix once | 416/523 | 308/367 | 108/156 | 4 | 0 | 2 |
+| Inverted BM25 index | 418/523 | 309/367 | 109/156 | 0 | 0 | 0 |
+
+1. In `src/normalize.ts`, replace the multi-letter lookup in `tokenize` with
+   membership in a module-level `new Set([...RUSSIAN_STOPWORDS].map(foldLookalikes))`.
+   This changed raw scores on 505 questions. Rejected.
+2. In `bestPrefixSupport`, use `prefix` directly in place of
+   `normalizeForSearch(prefix)`. This changed raw scores on 81 questions.
+   Rejected. Neither text change went to holdout.
+3. Replace per-chunk frequency maps with per-token postings. The benchmark
+   replayed 6,940 queries over 15,793 chunks from nine dev PDFs. Five passes
+   gave median search times of 9,083 ms before and 2,218 ms after (4.09×).
+   Both produced SHA-256 `327829828a41af31c686cb18201906db92ca3f64228718bc60d0fc1d8529e8fb`.
+   Other evaluation jobs were running during timing. This is a local search
+   benchmark and does not measure total question latency.
+
+The same query replay on train (21,124 searches), holdout (7,368) and
+external (4,422) matched chunk identities, order and full-precision scores
+in a direct paired comparison. Including dev, this checks 39,854 searches.
+Train and external were checked at the retrieval layer only.
+
+A separate profile measured both search implementations inside the same
+prediction calls, alternating their order. After one warm-up question per
+dev PDF, the next four questions per PDF made 492 searches in 36 predictions
+with sources disabled. Search took 506 ms in the control and 100 ms with
+postings. The instrumented run took 20.12 s including both searches. The
+406 ms difference suggests about 2% savings for cached predictions in this
+small sample. A precise end-to-end measurement would require separate runs.
+
+**Decision.** Keep the inverted index. Dev stayed at 418/523 (79.92%).
+`npm run eval:holdout` passed at 461/540 (85.37%) against the 80% target.
+The paired reports matched selections, ordering, raw and calibrated scores,
+and confidence on all 1,063 dev and holdout questions. The holdout control
+was the December 10 integration report on the same manifest. This previously
+observed split measures regression stability. No accuracy gain was measured.
+
+The two index reports have different source hashes. Recomputing both hashes
+verified that the only difference was a CRLF on line 324 of `src/normalize.ts`
+in the dev run. The original LF was restored before holdout.
+
+Dataset validation, typecheck, package and browser builds, and a CLI smoke
+test passed. Vitest passed 905 tests and skipped 2,984 fixture checks that
+are disabled by default.

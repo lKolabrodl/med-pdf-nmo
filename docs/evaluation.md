@@ -557,3 +557,18 @@ holdout each gained one single-answer case. External stayed at 175/263. The
 uniqueness requirement was introduced after examining a holdout regression.
 The [iteration log](iteration-log.md#round-2026-11-18--literal-evidence-at-the-question-boundary)
 contains the three independent experiments, per-split counts and reproduction commands.
+
+## Iteration 183 — retrieval benchmark
+
+Run `node --import tsx scripts/benchmark-bm25.ts` with the same corpus and
+Node version on both implementations. To reproduce the control, use the
+benchmark script with `src/bm25.ts` from `1b6c98c`. It replays every dev
+question, including unkeyed ones, and the per-option searches at their usual
+limits. The script uses no answer labels for query generation or timing.
+
+The warm-up hashes the ordered chunk IDs and full-precision scores for each
+query. Compare hashes before comparing timings. Each of five timed passes
+sums search time across the nine PDFs. Extraction, tokenization, hashing and
+index construction are outside that timer. The median measures only BM25
+search. Use `scripts/diff-results.mjs` on the separate evaluation reports to
+compare selected IDs, their order, reported scores and confidence.

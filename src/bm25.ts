@@ -1,4 +1,4 @@
-import { tokenize } from "./normalize.js";
+import {tokenize} from "./normalize.js";
 
 /**
  * Документ, сохраненный в поисковом BM25-индексе.
@@ -20,13 +20,13 @@ export type BM25SearchResult<TDocument extends BM25Document = BM25Document> = {
  * Небольшая реализация BM25 для локального поиска по чанкам PDF.
  */
 export class BM25Index<TDocument extends BM25Document = BM25Document> {
-  documents: TDocument[];
-  k1: number;
-  b: number;
-  docFreq: Map<string, number>;
-  termFreqs: Map<string, number>[];
-  lengths: number[];
-  avgdl: number;
+  public readonly documents: TDocument[];
+  public k1: number;
+  public b: number;
+  public readonly lengths: number[] = [];
+  public readonly avgdl: number;
+  // Токен → индекс чанка → число вхождений в чанк.
+  private readonly postings = new Map<string, Map<number, number>>();
 
   /**
    * Создает индекс для уже токенизированных документов.
@@ -34,25 +34,22 @@ export class BM25Index<TDocument extends BM25Document = BM25Document> {
    * @param documents Документы с необязательными массивами `tokens`.
    * @param options Параметры настройки BM25.
    */
-  constructor(documents: TDocument[], { k1 = 1.35, b = 0.72 } = {}) {
+  public constructor(documents: TDocument[], {k1 = 1.35, b = 0.72} = {}) {
     this.documents = documents;
     this.k1 = k1;
     this.b = b;
-    this.docFreq = new Map();
-    this.termFreqs = [];
-    this.lengths = [];
-
     let totalLength = 0;
-    for (const document of documents) {
-      const frequencies = new Map();
-      for (const token of document.tokens ?? []) {
-        frequencies.set(token, (frequencies.get(token) ?? 0) + 1);
-      }
-      this.termFreqs.push(frequencies);
-      this.lengths.push(document.tokens?.length ?? 0);
-      totalLength += document.tokens?.length ?? 0;
-      for (const token of frequencies.keys()) {
-        this.docFreq.set(token, (this.docFreq.get(token) ?? 0) + 1);
+    for (const [docIndex, document] of documents.entries()) {
+      const tokens = document.tokens ?? [];
+      this.lengths.push(tokens.length);
+      totalLength += tokens.length;
+      for (const token of tokens) {
+        let hits = this.postings.get(token);
+        if (!hits) {
+          hits = new Map();
+          this.postings.set(token, hits);
+        }
+        hits.set(docIndex, (hits.get(docIndex) ?? 0) + 1);
       }
     }
     this.avgdl = documents.length ? totalLength / documents.length : 0;
@@ -61,28 +58,28 @@ export class BM25Index<TDocument extends BM25Document = BM25Document> {
   /**
    * Считает inverse document frequency для одного нормализованного токена.
    */
-  idf(token: string) {
+  public idf(token: string): number {
     const n = this.documents.length;
-    const df = this.docFreq.get(token) ?? 0;
+    const df = this.postings.get(token)?.size ?? 0;
     return Math.log(1 + (n - df + 0.5) / (df + 0.5));
   }
 
   /**
    * Считает score токенизированного запроса для одного документа в индексе.
    */
-  scoreTokens(queryTokens: string[], docIndex: number) {
-    const frequencies = this.termFreqs[docIndex];
-    if (!frequencies) return 0;
-    const dl = this.lengths[docIndex] || 1;
+  public scoreTokens(queryTokens: string[], docIndex: number): number {
     let score = 0;
     for (const token of queryTokens) {
-      const tf = frequencies.get(token) ?? 0;
-      if (!tf) continue;
-      const idf = this.idf(token);
-      const denom = tf + this.k1 * (1 - this.b + this.b * (dl / (this.avgdl || 1)));
-      score += idf * ((tf * (this.k1 + 1)) / denom);
+      const tf = this.postings.get(token)?.get(docIndex);
+      if (tf) score += this._termScore(docIndex, tf, this.idf(token));
     }
     return score;
+  }
+
+  private _termScore(docIndex: number, tf: number, idf: number): number {
+    const dl = this.lengths[docIndex];
+    const denom = tf + this.k1 * (1 - this.b + this.b * (dl / this.avgdl));
+    return idf * ((tf * (this.k1 + 1)) / denom);
   }
 
   /**
@@ -90,16 +87,24 @@ export class BM25Index<TDocument extends BM25Document = BM25Document> {
    *
    * @returns Лучшие совпадающие чанки с положительным BM25 score.
    */
-  search(
-    query: string | string[],
-    { limit = 10 } = {},
-  ): BM25SearchResult<TDocument>[] {
+  public search(query: string | string[], {limit = 10} = {}): BM25SearchResult<TDocument>[] {
     const queryTokens = Array.isArray(query) ? query : tokenize(query);
     if (!queryTokens.length) return [];
-    const scores = [];
-    for (let i = 0; i < this.documents.length; i += 1) {
-      const score = this.scoreTokens(queryTokens, i);
-      if (score > 0) scores.push({ chunk: this.documents[i], score });
+    const totals = new Float64Array(this.documents.length);
+    // Сохраняем повторы и порядок сложения, включая округление отдельных слагаемых.
+    for (const token of queryTokens) {
+      const hits = this.postings.get(token);
+      if (!hits) continue;
+      const idf = this.idf(token);
+      for (const [docIndex, tf] of hits) {
+        totals[docIndex] += this._termScore(docIndex, tf, idf);
+      }
+    }
+
+    // Стабильная сортировка оставит равные оценки в исходном порядке чанков.
+    const scores: BM25SearchResult<TDocument>[] = [];
+    for (let i = 0; i < totals.length; i += 1) {
+      if (totals[i] > 0) scores.push({chunk: this.documents[i], score: totals[i]});
     }
     scores.sort((a, b) => b.score - a.score);
     return scores.slice(0, limit);

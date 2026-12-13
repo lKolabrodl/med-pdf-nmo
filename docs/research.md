@@ -583,3 +583,18 @@ benefit for explicit audience-to-target binding, with no measured transfer gain.
 Future expansion requires a represented relation (heading ownership or parsed
 condition structure), not relaxed lexical overlap. Full final diagnostics and
 source/config provenance are in the iteration-182 result JSON.
+
+## Iteration 183 — text representation and search cost
+
+Two independent normalization experiments tested the existing lexical
+signals. The first folded the stop-word dictionary once with `foldLookalikes`
+before the tokenizer's multi-letter lookup. The raw dictionary stayed intact
+for PDF repair. The second compared the prefix returned by `phraseTokens`
+directly with normalized page text. Normalizing it twice can split a word
+where folded Latin lookalikes meet the remaining Cyrillic letters.
+
+The third experiment transposed the existing per-chunk frequency maps into
+an inverted index. Native JavaScript maps support both per-document lookup
+and iteration over matching chunks. A `Float64Array` preserves the precision
+of JavaScript numbers. Keeping the formula and stable sort avoids a new
+dependency or a change to the scoring scale.

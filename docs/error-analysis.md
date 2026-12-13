@@ -453,3 +453,25 @@ relation/ownership and remain unaddressed by any non-semantic signal.
 Final result after this round: `2128/2867 = 0.7422` (`+3` from the exact-tie
 break); train `1077/1541 = 0.6989`, dev `416/523 = 0.7954`,
 holdout `460/540 = 0.8519`, external `175/263 = 0.6654`.
+
+## Iteration 183 — dev control on manifest v8
+
+The merged control has 105 errors on 523 keyed questions across nine PDFs.
+
+| Error class | Count |
+| --- | ---: |
+| Wrong single choice | 58 |
+| Wrong multi-answer members at the right count | 19 |
+| Too few selected | 13 |
+| Too many selected | 15 |
+
+The last two categories compare set sizes only. A shorter set can also
+contain a wrong member. The near balance of under- and over-selection gives
+little support for another global threshold change after iterations 84 and 168.
+
+Folding the stop-word list fixed four single and four multi answers but
+lost six single and three multi answers. Removing the duplicate prefix
+normalization lost one answer in each mode. A prefix can occur well before
+an unrelated option in the existing 850-character search window. The
+experiment supplies no evidence that simply making more prefixes match
+improves selection. Both changes were reverted.
