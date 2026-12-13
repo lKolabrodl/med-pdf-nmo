@@ -508,3 +508,24 @@ options.
 
 The default is `multiPassageRanker: true`. For a paired comparison, pass
 `multiPassageRanker: false` in the options of the low-level `predict` API.
+
+## Numbered enumerations and review metadata (iteration 208)
+
+For multi questions within the set ranker's scope, the parallel enumeration
+resolver checks two patterns on a single page. One is a consecutive numbered
+sequence of label–value clauses. The other is adjacent headings ending in a
+colon with numbering restarted under each heading. It requires a unique
+matching heading, at least two exclusive option phrases within it and one
+exclusive phrase under a competing heading. Shared and unlocated options
+retain their previous membership. Conflicting matches cause abstention.
+When the rule changes the selection, `meta.enumeration` gives the page,
+heading and included and excluded IDs. Raw option scores are preserved.
+
+When the set ranker has sufficient evidence, `meta.multiReview.support`
+is the exponential weight of the returned set divided by the total over all
+eligible sets. Subtract the maximum score before exponentiation for numeric
+stability. If the alternatives have more than three times the weight of the
+returned set, `meta.multiReview.suggested` is true. This signal never changes
+selection or hides the answer. It is not a probability of correctness.
+Missing metadata means the signal was unavailable. The original
+`confidence` remains available for callers that use it.

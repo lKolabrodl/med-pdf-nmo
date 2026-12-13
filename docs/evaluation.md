@@ -621,3 +621,42 @@ npm run eval -- --report-tag control --config multiPassageRanker=false
 npm run eval -- --report-tag candidate
 node scripts/diff-results.mjs .cache/eval/dev-control-results.json .cache/eval/dev-candidate-results.json
 ```
+
+## Iterations 197–208 — structural replay and review
+
+Screen the structural proposals against frozen predictions on train and
+dev. Reproduction requires the local v8 corpus and the iteration 196 dev
+report. Build the control with the ranker enabled and parallel enumerations
+disabled. The train command scores each PDF with the frozen model. It is
+an in-sample diagnostic because the train keys were used to fit that model.
+
+```sh
+npm run dataset:validate
+node --import tsx scripts/eval.ts --split dev --config parallelEnumeration=false --report-tag i196
+node --import tsx scripts/eval-loo.ts --split train --config parallelEnumeration=false --report-tag i197
+node --import tsx scripts/ruled-pages.ts
+node --import tsx scripts/structure-study.ts train
+node --import tsx scripts/structure-study.ts dev
+node --import tsx scripts/multi-snapshot.ts
+node --import tsx scripts/review-study.ts
+```
+
+The review study uses the cached pre-ranker inputs and final control sets.
+For each signal, AUC is the proportion of correct–incorrect pairs in which
+the correct set scores higher, with half credit for ties. Also compare
+the number of errors among the lowest-scoring quarter of the questions.
+This fixed review budget is separate from the runtime suggestion, which
+uses an absolute cutoff of 0.25. For the integrated checks, evaluation
+records include optional review metadata and enumeration provenance.
+Every keyed record contributes to exact accuracy regardless of review.
+
+For the integrated comparison, use the same split and corpus for both
+reports. The example uses holdout. For dev and external use their own report
+prefixes. The comparison checks that all single-answer records are unchanged.
+It limits the review comparison to multi questions scored by both methods
+and reports the number of such questions.
+
+```sh
+node --import tsx scripts/eval.ts --split holdout --report-tag i208
+node --import tsx scripts/review-results.ts .cache/eval/holdout-i196-results.json .cache/eval/holdout-i208-results.json
+```

@@ -5,7 +5,8 @@ import type {
 } from "./types.js";
 import type { PredictorConfig } from "./config.js";
 import type {PredictionContext} from "./contracts.js";
-import {rankMultiAnswers} from "./multi-ranking.js";
+import {multiDecision, type MultiDecision} from "./multi-ranking.js";
+import {parallelEnumeration} from "./parallel-enumerations.js";
 import { normalizeForSearch, tokenize } from "../normalize.js";
 import {
   BROAD_EVIDENCE_KINDS,
@@ -121,14 +122,14 @@ export class AnswerSelector {
     mode: AnswerMode,
     config: PredictorConfig,
     context?: PredictionContext,
-  ): {
-    calibrated: CalibratedAnswerScore[];
-    selected: string[];
-  } {
+  ): MultiDecision & {calibrated: CalibratedAnswerScore[]} {
     const calibrated = calibrateScores(answerScores);
-    let selected = selectAnswers(calibrated, mode, config);
+    const selected = selectAnswers(calibrated, mode, config);
     if (mode === "multi" && config.multiPassageRanker && context && config.multiMinAnswers === 2) {
-      selected = rankMultiAnswers(calibrated, selected, context.question, context.runtime.pdfText.pages);
+      const {question, runtime} = context;
+      const {pages} = runtime.pdfText;
+      const match = config.parallelEnumeration ? parallelEnumeration(pages, question, calibrated.map(s => s.answer)) : null;
+      return {calibrated, ...multiDecision(calibrated, selected, question, pages, match)};
     }
     return { calibrated, selected };
   }

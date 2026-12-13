@@ -20,12 +20,16 @@ export class PredictionResultBuilder {
     calibrated,
     selected,
     confidence,
+    multiReview,
+    enumeration,
   }: {
     context: PredictionContext;
     options: PredictorOptions;
     calibrated: CalibratedAnswerScore[];
     selected: string[];
     confidence: number;
+    multiReview?: PredictorResult["meta"]["multiReview"];
+    enumeration?: PredictorResult["meta"]["enumeration"];
   }): PredictorResult {
     const { runtime, config, mode, question, answers, intent, topQuestionMatches } = context;
     const scores = Object.fromEntries(
@@ -77,6 +81,8 @@ export class PredictionResultBuilder {
       sources,
       ...(diagnostics ? { diagnostics } : {}),
       meta: {
+        ...(multiReview && {multiReview}),
+        ...(enumeration && {enumeration}),
         pageCount: runtime.pdfText.pageCount,
         chunks: runtime.chunks.length,
         ocrNeeded: runtime.pdfText.ocrNeeded,

@@ -2337,3 +2337,88 @@ candidate reports used runtime SHA-256
 Validation passed for 912 tests, typecheck, the package and browser builds,
 and a compiled-package smoke test with sources enabled. The 2,984 fixture
 checks skipped by Vitest are separate from the exact-set evaluation.
+
+## Iteration 197 — fixed-corpus structural experiments
+
+Control `6b2a9eb` holds the learned coefficients and data constant. Manifest
+v8 validation passed on the same 48 PDF groups and 2,936 keyed questions.
+Historical dev was 421/523 with 112/156 multi. Train is an in-sample
+diagnostic for this fixed ranker. There is no staged fitting in this round.
+
+Screen independent post-selection rules on dev and train before transfer.
+Require an exact gain on dev and no train loss, with support across PDFs.
+Do not tune the rules on transfer scores. For uncertainty signals compare
+error detection at equal review volume, always counting every question in
+exact accuracy. A review indication cannot repair a wrong answer.
+
+| Pass | Isolated structural signal | Train exact /1541 | Dev exact /523 | Train fixes / losses | Dev fixes / losses |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 197 | Control | 1114 | 421 | — | — |
+| 198 | Drawn cell boundaries from PDF.js graphics | 1118 | 421 | 4 / 0 | 0 / 0 |
+| 199 | Decimal section hierarchy | 1113 | 421 | 0 / 1 | 0 / 0 |
+| 200 | Adjacent colon headings with sublists | 1114 | 422 | 0 / 0 | 1 / 0 |
+| 201 | Opposite recommendation polarity with shared scope | 1114 | 421 | 0 / 0 | 0 / 0 |
+| 202 | Repeated whitespace columns | 1115 | 421 | 1 / 0 | 0 / 0 |
+| 203 | Parallel inline labels and values | 1115 | 423 | 1 / 0 | 2 / 0 |
+
+The control solved 797/1001 train single and 317/540 train multi questions.
+The early graphics audit missed even-odd fills. The corrected 198 pass
+included them. The graphics paths and whitespace had no incremental dev
+coverage. Explicit opposed recommendations did not bind both sides to the
+same question. Passes 200 and 203 affected multi only. A dry run revealed
+that the permissive inline pattern could mistake hyphenated prose for
+headings. Test a joint, bounded parser with explicit enumeration markers
+and abstention for competing or repeated members.
+
+| Pass | Multi decision experiment | Train /540 | Dev /156 | Changed dev | Dev fixed / broken |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 204 | Consecutive numbered label–value clauses or adjacent headings with restarted numbering | 317 | 115 | 3 | 3 / 0 |
+| 205 | Exclude negated item text and ambiguous IDs | 317 | 114 | 2 | 2 / 0 |
+
+Pass 205 touched two dev PDFs and no train PDF. Keep the negation check
+despite losing one possible correction. There is little coverage, so verify
+that neither transfer split regresses before enabling the rule. The fresh
+197 dev control matched all selections, scores and confidence from 196.
+
+| Pass | Signal for reviewing multi decisions | Train AUC | Dev AUC | Errors in 39 lowest dev scores |
+| --- | --- | ---: | ---: | ---: |
+| 197 | Existing confidence | 0.6208 | 0.7136 | 15 |
+| 206 | Relative score gap at the selection boundary | 0.6740 | 0.7244 | 16 |
+| 207a | Set margin against strongest alternative | 0.8298 | 0.7218 | 19 |
+| 207b | Selected set weight divided by sum of all set weights | 0.8270 | 0.7875 | 22 |
+
+The review study uses the same fixed scorer. It does not fit thresholds.
+On cached control inputs the rule that alternatives outweigh the selection
+by more than three to one flagged 100 train questions (86 errors) and 26
+dev questions (17 errors). Pass 208 combines 205 with 207b, reports support
+for the final selection and leaves the existing confidence field intact.
+The deployment decision for review requires better error ranking on the
+transfer data. Exact accuracy always includes flagged questions.
+
+### Iteration 208 — integrated result
+
+| Split | Multi before → after | All before → after | Changes | Fixed / broken |
+| --- | ---: | ---: | ---: | ---: |
+| Dev | 112 → 114 / 156 | 421 → 423 / 523 | 2 | 2 / 0 |
+| Holdout | 114 → 114 / 154 | 463 → 463 / 540 | 0 | 0 / 0 |
+| External | 59 → 59 / 141 | 222 → 222 / 332 | 0 | 0 / 0 |
+
+| Split | Support available | AUC confidence → support | Review volume | Errors caught before → after | Automatic suggestions | Errors among suggestions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dev | 152/156 | 0.7321 → 0.7717 | 38 | 13 → 19 | 24 | 14 |
+| Holdout | 141/154 | 0.6334 → 0.8144 | 36 | 12 → 20 | 21 | 13 |
+| External | 81/141 | 0.6417 → 0.8479 | 21 | 15 → 20 | 15 | 14 |
+
+Keep the bounded enumerations and the independent review indicator. The
+two dev fixes span two PDFs. No exact gain was observed on either transfer
+split. All 944 single-answer records were unchanged. The integrated review
+comparison uses only rows scored by both methods. This differs from the
+offline study where the diagnostic computed a score even if the runtime
+ranker would abstain. Review volume is the ceiling of a quarter of those
+rows. Automatic suggestions use the fixed cutoff instead.
+
+The dev control reproduced the previous report exactly. Candidate reports
+used source SHA-256 `7b72c7676e3cff20a20c885a4ab5fb3169cae4fdf88f4e8a9932de8e8fbfa322`.
+All 921 tests passed on rerun with a 60-second per-test timeout after one
+architecture check exceeded five seconds under load. Vitest skipped 2,984
+fixture checks as configured. Typecheck and package and browser builds passed.

@@ -230,6 +230,8 @@ async function evaluate(
           confidence: result.output.confidence,
           scores: result.output.scores,
           rawScores: result.output.rawScores,
+          multiReview: result.output.meta.multiReview,
+          enumeration: result.output.meta.enumeration,
         })),
         errors: results
           .filter((result) => !result.correct)

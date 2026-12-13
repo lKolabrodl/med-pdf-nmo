@@ -506,3 +506,21 @@ split remains difficult at 59/141 exact. The next independent experiment
 should test whether each answer belongs to the same heading or table row
 as the question condition, with negative evidence from neighboring headings.
 Use fresh PDF groups to verify any claimed five-point improvement.
+
+## Iteration 208 — review coverage and residual errors
+
+Two additional exact dev sets came from distinct numbered lists. Other
+structural experiments either failed to cover dev mistakes or failed the
+train check. Across the two transfer sets no selections changed.
+
+| Split | Multi errors | Errors where support was unavailable | Suggested reviews | Wrong / correct among suggested |
+| --- | ---: | ---: | ---: | ---: |
+| Dev | 42 | 3 | 24 | 14 / 10 |
+| Holdout | 40 | 3 | 21 | 13 / 8 |
+| External | 82 | 39 | 15 | 14 / 1 |
+
+On external, 60 of 141 multi questions lacked support estimates. That
+group contains 39 of the 82 errors. Missing support must remain a separate
+state in any UI. Treating it as a confident answer would obscure an important
+failure mode. A future study could examine the quality of PDF text extraction
+and option mention coverage in that group on independent documents.

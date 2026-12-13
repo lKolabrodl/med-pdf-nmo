@@ -612,3 +612,25 @@ pairwise set ranking, agreement rules and a conservative margin against
 the production selection. The fit uses deterministic full-batch Adam with
 L2 regularization in TypeScript. The only learned artifact is a vector of
 58 scalar weights. No new runtime library or network service is required.
+
+## Iterations 197–208 — sibling lists and competing answer sets
+
+The previous table studies tested text geometry and native structure tags.
+The new offline probe uses PDF.js graphics operations to find drawn row
+and column separators. Another probe finds repeated whitespace gutters.
+Neither improved dev. The scripts retain both for comparison. Filled
+rectangles can be shading, and image-only table boundaries do not appear
+as paths. The path reader is a diagnostic for this PDF.js version, with
+limited support for straight segments, transformations and paint operations.
+
+Other probes reconstructed decimal heading ancestry and matched opposite
+recommendation statements sharing question terms. These had low coverage.
+The most useful structure was local parallel numbering. It identifies
+adjacent labels with mutually exclusive entries and needs only the physical
+lines already extracted by the predictor.
+
+For review, the same fixed set scores permit a comparison with all plausible
+alternatives. A single high-scoring excluded option can make the original
+score gap negative even when a set is well supported. The normalized set
+weight incorporates all competing combinations. It depends on option count
+and is intended for prioritizing human review. No coefficients were refitted.

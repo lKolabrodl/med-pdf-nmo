@@ -80,7 +80,7 @@ export class PredictorEngine {
       initialScores,
       context,
     );
-    const { calibrated, selected } = this.dependencies.answerSelector.resolve(
+    const {calibrated, selected, multiReview, enumeration} = this.dependencies.answerSelector.resolve(
       adjustedScores,
       mode,
       config,
@@ -98,6 +98,8 @@ export class PredictorEngine {
       calibrated,
       selected,
       confidence,
+      multiReview,
+      enumeration,
     });
   }
 

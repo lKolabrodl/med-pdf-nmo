@@ -2,6 +2,7 @@ import {normalizeForSearch} from "../normalize.js";
 import type {PdfPage} from "../pdf.js";
 import {buildPassageIndex, passageSignals, type PassageIndex} from "./multi-passages.js";
 import {SET_WEIGHTS} from "./multi-weights.js";
+import type {EnumerationMatch} from "./parallel-enumerations.js";
 import type {AnswerScore} from "./types.js";
 
 type Option = ReturnType<typeof passageSignals>["items"][number] & {
@@ -74,26 +75,50 @@ export function subsets(row: SetInput) {
   return sets;
 }
 
-export function preferredSet(row: SetInput, weights = SET_WEIGHTS): number[] {
-  const ranked = subsets(row).map(s => ({members: s.members, value: dot(s.x, weights)}))
+function rankSets(row: SetInput, weights: number[]) {
+  return subsets(row).map(s => ({members: s.members, value: dot(s.x, weights)}))
     .sort((a, b) => b.value - a.value);
+}
+
+function choose(row: SetInput, ranked: ReturnType<typeof rankSets>) {
   const baseline = ranked.find(s => same(s.members, row.base));
   if (!baseline || ranked.length < 2 || ranked[0].value - ranked[1].value < 1e-9) return row.base;
   return ranked[0].value - baseline.value > Math.log(3) ? ranked[0].members : row.base;
 }
 
-/** Reconsider the selected set only. Preserve the individual evidence scores for diagnostics. */
-export function rankMultiAnswers(scores: AnswerScore[], selected: string[], question: string, pages: PdfPage[]): string[] {
-  if (scores.length < 3 || scores.length > MAX_OPTIONS || selected.length < 2 || !pages.length) return selected;
+export function preferredSet(row: SetInput, weights = SET_WEIGHTS): number[] {
+  return choose(row, rankSets(row, weights));
+}
+
+/** Relative support among competing complete sets. This is not a calibrated probability. */
+export function setSupport(ranked: {members: number[]; value: number}[], chosen: number[]) {
+  const winner = ranked.find(s => same(s.members, chosen));
+  if (!winner) return undefined;
+  const max = Math.max(...ranked.map(s => s.value));
+  const denominator = total(ranked.map(s => Math.exp(s.value - max)));
+  return Math.exp(winner.value - max) / denominator;
+}
+
+export type MultiDecision = {
+  selected: string[];
+  enumeration?: EnumerationMatch;
+  multiReview?: {support: number; suggested: boolean};
+};
+
+/** Preserve individual evidence scores. Measure support for the set actually returned. */
+export function multiDecision(
+  scores: AnswerScore[], selected: string[], question: string, pages: PdfPage[], match?: EnumerationMatch,
+): MultiDecision {
+  if (scores.length < 3 || scores.length > MAX_OPTIONS || selected.length < 2 || !pages.length) return {selected};
   const answers = scores.map(s => s.answer.text);
   const labels = answers.map(normalizeForSearch);
-  if (labels.includes("") || new Set(labels).size !== scores.length) return selected;
+  if (labels.includes("") || new Set(labels).size !== scores.length) return {selected};
   let index = pageIndexes.get(pages);
   if (!index) {
     index = buildPassageIndex(pages.map(page => page.text));
     pageIndexes.set(pages, index);
   }
-  if (!index.positions.size) return selected;
+  if (!index.positions.size) return {selected};
   const signals = passageSignals(index, question, answers);
   const base = scores.flatMap((s, i) => selected.includes(s.answer.id) ? [i] : []);
   const rounded = (v: number) => Math.round(v * 10000) / 10000;
@@ -105,7 +130,27 @@ export function rankMultiAnswers(scores: AnswerScore[], selected: string[], ques
     sources: evidence.length,
     shared: Number(evidence.some(e => e.kind === "shared_multi_segment")),
   }));
-  if (!items.some(item => item.complete)) return selected;
-  const chosen = preferredSet({items, pairs: signals.pairs, base});
-  return chosen === base ? selected : chosen.map(i => scores[i].answer.id);
+  if (!items.some(item => item.complete)) return {selected};
+  const row = {items, pairs: signals.pairs, base};
+  const ranked = rankSets(row, SET_WEIGHTS);
+  let chosen = choose(row, ranked);
+  let enumeration: EnumerationMatch | undefined;
+  if (match) {
+    const revised = scores.flatMap(({answer}, i) =>
+      match.include.includes(answer.id) || (chosen.includes(i) && !match.exclude.includes(answer.id)) ? [i] : []);
+    if (!same(chosen, revised)) {
+      chosen = revised;
+      enumeration = match;
+    }
+  }
+  const support = setSupport(ranked, chosen);
+  return {
+    selected: chosen === base ? selected : chosen.map(i => scores[i].answer.id),
+    ...(enumeration && {enumeration}),
+    ...(support !== undefined && {multiReview: {support, suggested: support < 0.25}}),
+  };
+}
+
+export function rankMultiAnswers(scores: AnswerScore[], selected: string[], question: string, pages: PdfPage[]): string[] {
+  return multiDecision(scores, selected, question, pages).selected;
 }

@@ -1,5 +1,6 @@
 import type { PredictorConfig } from "./config.js";
 import type { PdfJsModule } from "../pdf.js";
+import type {MultiDecision} from "./multi-ranking.js";
 
 /** Поддерживаемые режимы вопроса. */
 export type AnswerMode = "single" | "multi";
@@ -89,6 +90,10 @@ export type PredictionSource = {
 };
 
 export type PredictorMeta = {
+  /** Relative support among competing sets, when the multi ranker can compare them. */
+  multiReview?: MultiDecision["multiReview"];
+  /** A local list that changed set membership. */
+  enumeration?: MultiDecision["enumeration"];
   pageCount: number;
   chunks: number;
   ocrNeeded: boolean;
