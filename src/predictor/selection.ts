@@ -4,6 +4,8 @@ import type {
   CalibratedAnswerScore,
 } from "./types.js";
 import type { PredictorConfig } from "./config.js";
+import type {PredictionContext} from "./contracts.js";
+import {rankMultiAnswers} from "./multi-ranking.js";
 import { normalizeForSearch, tokenize } from "../normalize.js";
 import {
   BROAD_EVIDENCE_KINDS,
@@ -114,16 +116,20 @@ export function selectAnswers(scored: ReturnType<typeof calibrateScores>, mode: 
  * Управляет калибровкой и финальным выбором single/multi ответов.
  */
 export class AnswerSelector {
-  resolve(
+  public resolve(
     answerScores: AnswerScore[],
     mode: AnswerMode,
     config: PredictorConfig,
+    context?: PredictionContext,
   ): {
     calibrated: CalibratedAnswerScore[];
     selected: string[];
   } {
     const calibrated = calibrateScores(answerScores);
-    const selected = selectAnswers(calibrated, mode, config);
+    let selected = selectAnswers(calibrated, mode, config);
+    if (mode === "multi" && config.multiPassageRanker && context && config.multiMinAnswers === 2) {
+      selected = rankMultiAnswers(calibrated, selected, context.question, context.runtime.pdfText.pages);
+    }
     return { calibrated, selected };
   }
 }

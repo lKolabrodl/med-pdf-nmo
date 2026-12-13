@@ -598,3 +598,17 @@ an inverted index. Native JavaScript maps support both per-document lookup
 and iteration over matching chunks. A `Float64Array` preserves the precision
 of JavaScript numbers. Keeping the formula and stable sort avoids a new
 dependency or a change to the scoring scale.
+
+## Iterations 184–196 — comparing complete multi-answer sets
+
+The earlier logistic experiments mostly used aggregate scores. This study
+adds within-page distances between the question and option mentions and
+between different options. A set is scored partly by the links between
+members and partly by the links from excluded options to selected members.
+This tests whether an apparent cluster also attracts the alternatives.
+
+The comparison included a literal swap rule, independent option regression,
+pairwise set ranking, agreement rules and a conservative margin against
+the production selection. The fit uses deterministic full-batch Adam with
+L2 regularization in TypeScript. The only learned artifact is a vector of
+58 scalar weights. No new runtime library or network service is required.

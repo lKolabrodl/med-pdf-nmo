@@ -2257,3 +2257,83 @@ in the dev run. The original LF was restored before holdout.
 Dataset validation, typecheck, package and browser builds, and a CLI smoke
 test passed. Vitest passed 905 tests and skipped 2,984 fixture checks that
 are disabled by default.
+
+## 2026-12-13 — multi-answer experiments after 33b61fa
+
+The target is a five percentage point increase in exact multi-answer accuracy,
+from 112/154 to at least 120/154 on the historical holdout. The dev control is
+109/156. Manifest v8 validation passed with no cross-split duplicate records.
+Iterations 51, 76, 84, 106 and 168 showed weak transfer for score calibration,
+cardinality alone and broad list expansion.
+
+Screen new signals on train PDFs with one complete PDF excluded from each
+fit. The candidate must improve train out-of-fold and dev exact counts before
+transfer evaluation. Freeze it before checking holdout and external. Keep
+single-answer behavior unchanged. Do not tune on transfer results.
+
+| Iteration | Multi experiment | Train excluded-PDF exact /540 | Dev exact /156 | Dev fixed / broken |
+| --- | --- | ---: | ---: | ---: |
+| 184 | Fresh baseline, cached option diagnostics and page texts | 281 | 109 | 0 / 0 |
+| 185 | Swap a missing phrase for a literal neighbor when unique | 285 | 107 | 1 / 3 |
+| 186 | Regularized logistic membership from document passages and baseline scores | 322 | 96 | 5 / 18 |
+| 187 | Pairwise ranking of complete sets against one edit or a swap | 323 | 104 | 8 / 13 |
+| 188 | Accept a change only when 186 and 187 agree on the full set | 323 | 108 | 4 / 5 |
+
+Reject 185–188 for deployment. On train the agreement rule fixed 52 and
+broke 10 across held-out documents. On dev the same rule increased the
+number of oversized predictions from 15 to 21. The independent option model
+had 33 oversized predictions. Check whether rank changes transfer separately
+from the decision to change set size.
+
+| Iteration | Multi experiment | Train excluded-PDF exact /540 | Dev exact /156 | Dev fixed / broken |
+| --- | --- | ---: | ---: | ---: |
+| 189 | Option ranking at the original selected count | 295 | 107 | 1 / 3 |
+| 190 | Set ranking at the original selected count | 294 | 110 | 3 / 2 |
+| 191 | Agreement of the two fixed-count rankings | 295 | 108 | 1 / 2 |
+| 192 | Require a log(3) set score advantage over the runner-up | 302 | 110 | 2 / 1 |
+| 193 | Require the same advantage over the production selection | 309 | 112 | 5 / 2 |
+
+Iteration 193 improved 10 train PDFs and regressed one in grouped validation.
+It improved three dev PDFs and regressed one. This is the first candidate
+in the round with a train gain of five points and a positive dev gain across
+multiple PDFs. The margin is a fixed conservative decision rule. The score
+is a learned pairwise preference, not a calibrated probability.
+
+| Iteration | Additional probe | Train excluded-PDF exact /540 | Dev /156 |
+| --- | --- | ---: | ---: |
+| 194 | Add local exact word forms and adjacent question word pairs to 193 | 310 | Not run |
+| 195 | Train contrasts against the production set alone on mistakes | 198 | Not run |
+| 196 | Freeze 193 with conservative input and tie checks | 309 | 112 |
+
+194 gained one train case but regressed two PDFs instead of one. The added
+complexity was discarded. 195 encouraged too many changes. For 196 the
+guarded replay changed 60 train decisions out of fold (34 fixed, 6 broken)
+and eight dev decisions (5 fixed, 2 broken). The train-only fit reproduced
+all 58 coefficients. Frozen weights file SHA-256 before transfer evaluation
+was `35a3a9c02f50beafe320b944c4ff0439cb7744ad2246009e9e462fb8c6f5fd3b`.
+The promotion check requires a positive holdout delta, no external loss and
+no single-answer changes. No further fitting after viewing these results.
+
+### Iteration 196 — final paired results
+
+| Split | Control multi | New multi | Gain, pp | Changed | Fixed | Broken | All questions before → after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dev | 109/156 | 112/156 | +1.92 | 8 | 5 | 2 | 418 → 421 / 523 |
+| Historical holdout | 112/154 | 114/154 | +1.30 | 14 | 6 | 4 | 461 → 463 / 540 |
+| External | 58/141 | 59/141 | +0.71 | 3 | 1 | 0 | 221 → 222 / 332 |
+
+Keep the frozen ranker enabled by default. The paired comparison found
+identical records for all 944 single-answer questions and identical raw
+option scores on all multi questions. Overall holdout accuracy was 85.74%,
+above the 80% acceptance threshold. The separate five-point multi target
+was **not reached**. It would take six more exact sets to reach 120/154.
+Four holdout PDFs gained exact answers and one lost three. The net gain
+is small and may vary with document composition.
+
+The dev and holdout controls are the unchanged iteration 183 reports. For
+external the control was rerun with `multiPassageRanker=false`. The three
+candidate reports used runtime SHA-256
+`bcc99f1cfdca77102b4af99ba8568fb8af36ce57e542369415e3080d5f321169`.
+Validation passed for 912 tests, typecheck, the package and browser builds,
+and a compiled-package smoke test with sources enabled. The 2,984 fixture
+checks skipped by Vitest are separate from the exact-set evaluation.

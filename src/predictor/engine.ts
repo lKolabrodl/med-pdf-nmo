@@ -84,6 +84,7 @@ export class PredictorEngine {
       adjustedScores,
       mode,
       config,
+      context,
     );
     const confidence = this.dependencies.confidenceCalculator.calculate(
       calibrated,

@@ -13,6 +13,7 @@ export const DEFAULT_CONFIG = {
   multiThirdRelativeThreshold: 0.55,
   frozenFeatureRanker: true,
   multiCardinalityModel: true,
+  multiPassageRanker: true,
   multiAllOptionsGuard: true,
   multiCrowdedTailGuard: true,
   pairwiseContrastRanker: true,

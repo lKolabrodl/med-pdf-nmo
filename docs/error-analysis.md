@@ -475,3 +475,34 @@ normalization lost one answer in each mode. A prefix can occur well before
 an unrelated option in the existing 850-character search window. The
 experiment supplies no evidence that simply making more prefixes match
 improves selection. Both changes were reverted.
+
+## Iterations 184–196 — multi-answer errors
+
+The first two columns compare selected and keyed set sizes. Equal size
+counts only wrong sets. A smaller or larger set can also have wrong members.
+
+| Evaluation | Too few | Too many | Equal size, wrong members | Exact |
+| --- | ---: | ---: | ---: | ---: |
+| Train control | 111 | 71 | 77 | 281/540 |
+| Train excluding the current PDF, 196 | 96 | 67 | 68 | 309/540 |
+| Dev control | 13 | 15 | 19 | 109/156 |
+| Dev, 196 replay | 10 | 16 | 18 | 112/156 |
+
+Predicting every option independently overshot the dev set size on 33
+questions. Unrestricted set ranking reduced this to 26, still above the
+control's 15. The margin against the original selection removes most of
+these changes. Wrong members at the right count remain common. Window
+proximity can still link a neighboring list with a different qualifier,
+and matching a short stem can conflate distinct terms.
+
+| Transfer error class | Holdout before → after | External before → after |
+| --- | ---: | ---: |
+| Too few | 16 → 13 | 28 → 29 |
+| Too many | 17 → 17 | 19 → 18 |
+| Equal size, wrong members | 9 → 10 | 36 → 35 |
+
+The holdout gain comes mainly from fewer incomplete sets. The external
+split remains difficult at 59/141 exact. The next independent experiment
+should test whether each answer belongs to the same heading or table row
+as the question condition, with negative evidence from neighboring headings.
+Use fresh PDF groups to verify any claimed five-point improvement.

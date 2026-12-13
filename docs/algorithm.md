@@ -480,3 +480,31 @@ The accumulator uses double precision. Reading positive totals in chunk order
 before a stable descending sort preserves ties, including ties at the result
 limit. Tokenization, BM25 parameters, retrieval limits and answer selection
 are unchanged by the index rewrite.
+
+## Multi-answer passage ranking (iteration 196)
+
+The candidate reranks whole sets after ordinary multi selection. The original
+selection remains a candidate. Single questions bypass the reranker. The
+reported per-option scores describe the underlying evidence and can disagree
+with the final set, since a joint decision also uses relationships between
+options.
+
+1. Index word positions by a short stem, retaining the normalized surface
+   forms separately. Separate pages by more than the largest proximity
+   window. Cache this index weakly by the PDF page array.
+2. Locate an option using a rare distinguishing stem. Measure nearby token
+   coverage, literal occurrences, distance to document-weighted question
+   terms and links to complete mentions of other options. Nearby stem
+   matches are approximate evidence. They do not prove a clinical relation.
+3. Enumerate sets of at least two members for three to ten options. Each
+   vector sums 41 option features and adds 17 set features, including
+   internal and external links, boundary scores and edits to the baseline.
+   The coefficients were fitted offline with regularized pairwise logistic
+   regression. Inference uses only arithmetic on these numeric vectors.
+4. Keep the baseline on ties or if the winning set fails to beat it by
+   more than ln(3). Abstain on duplicate or empty normalized options, missing
+   pages, no complete option mention, an unsupported option count or a
+   customized minimum answer count. Keep the input order for returned IDs.
+
+The default is `multiPassageRanker: true`. For a paired comparison, pass
+`multiPassageRanker: false` in the options of the low-level `predict` API.

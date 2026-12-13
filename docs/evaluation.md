@@ -572,3 +572,52 @@ sums search time across the nine PDFs. Extraction, tokenization, hashing and
 index construction are outside that timer. The median measures only BM25
 search. Use `scripts/diff-results.mjs` on the separate evaluation reports to
 compare selected IDs, their order, reported scores and confidence.
+
+## Iterations 184–196 — whole-set training and transfer
+
+Only multi questions with a complete key contribute to the exact-set metric.
+The development data contain 540 keyed train questions and 156 keyed dev
+questions. For each train PDF containing multi questions, refit on the other
+train PDFs and predict that PDF once. The existing base predictor is fixed
+throughout. Its historical development used these PDFs. Group exclusion
+applies to the new fit. Dev is for model selection, and historical holdout
+and external are regression checks. None of these is a new blind corpus.
+
+To reproduce from the repository root with manifest v8, run the following
+in order. Regenerate the local snapshots when data or baseline code change.
+
+```sh
+npm run dataset:validate
+node --import tsx scripts/multi-snapshot.ts
+node --import tsx scripts/multi-study.ts --train-only --export
+node --import tsx scripts/multi-study.ts --verify
+```
+
+`multi-snapshot.ts` calls the base predictor with ranking disabled, writing
+page texts and option diagnostics under `.cache/multi-184`. The offline
+study joins labels only for training or evaluation. Its export uses train
+alone and writes a candidate weights file under the cache. Verification
+checks the train fit against the frozen coefficients. Only numeric features
+enter the fit. The coefficient vector has no coordinates for words, option
+position, IDs, PDF identity, splits or keys. Train positives are contrasted with single edits
+and swaps. Each question's total contrast weight equals its option count.
+The original multi selector already used a minimum of two.
+
+Of the 25 train and nine dev PDFs, 21 and eight respectively contain keyed
+multi questions. In a separate check, reverse the option sequence, replace
+every ID and map the original scores and selection to the new IDs. The
+reranker returned the same set after reversing the mapping on all 696
+train and dev questions. This checks only the new step with fixed upstream
+evidence. The upstream selector may resolve equal scores by input order.
+
+Use the following commands for a paired regression check, substituting
+`eval:holdout` or `eval:external` for `eval` and changing the report prefix
+accordingly. On Windows PowerShell use `npm.cmd` to preserve the forwarded
+flags. Compare changed selections with their keys separately to count fixes
+and regressions. A change between two wrong sets counts toward neither.
+
+```sh
+npm run eval -- --report-tag control --config multiPassageRanker=false
+npm run eval -- --report-tag candidate
+node scripts/diff-results.mjs .cache/eval/dev-control-results.json .cache/eval/dev-candidate-results.json
+```
