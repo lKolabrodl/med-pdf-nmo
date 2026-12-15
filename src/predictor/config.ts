@@ -14,6 +14,7 @@ export const DEFAULT_CONFIG = {
   frozenFeatureRanker: true,
   multiCardinalityModel: true,
   multiPassageRanker: true,
+  multiContextRanker: true,
   parallelEnumeration: true,
   multiAllOptionsGuard: true,
   multiCrowdedTailGuard: true,

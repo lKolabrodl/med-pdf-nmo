@@ -1,22 +1,38 @@
 import {normalizeText, RUSSIAN_STOPWORDS, stemToken} from "../normalize.js";
 
-function tokens(text: string): string[] {
-  return normalizeText(text).match(/[\p{L}]+|\d+(?:\.\d+)?|[<>]=?|[%+]/gu) ?? [];
+const tokenPattern = /[\p{L}]+|\d+(?:\.\d+)?|[<>]=?|[%+]/gu;
+
+export function passageWords(text: string): string[] {
+  return normalizeText(text).match(tokenPattern) ?? [];
 }
 
-function content(word: string) {
+export function content(word: string) {
   return !RUSSIAN_STOPWORDS.has(word) || word === "не" || word === "без" || word === "до";
 }
 
-function root(word: string): string {
+export function root(word: string): string {
   return stemToken(word).slice(0, 7);
 }
 
 export function buildPassageIndex(pages: string[]) {
   const words: string[] = [];
   const positions = new Map<string, number[]>();
+  const pageRanges: Span[] = [];
+  const sentences: Span[] = [];
+  const clauses: Span[] = [];
   for (const page of pages) {
-    for (const word of tokens(page)) {
+    const start = words.length;
+    const text = normalizeText(page);
+    let end = 0;
+    for (const match of text.matchAll(tokenPattern)) {
+      const word = match[0];
+      const gap = text.slice(end, match.index);
+      const sentence = !end || /[.!?]/u.test(gap);
+      if (sentence) sentences.push({start: words.length, end: words.length});
+      if (sentence || /[,;:•–—]/u.test(gap)) clauses.push({start: words.length, end: words.length});
+      sentences[sentences.length - 1].end++;
+      clauses[clauses.length - 1].end++;
+      end = match.index + word.length;
       const key = root(word);
       let hits = positions.get(key);
       if (!hits) {
@@ -26,12 +42,14 @@ export function buildPassageIndex(pages: string[]) {
       hits.push(words.length);
       words.push(word);
     }
+    pageRanges.push({start, end: words.length});
     // A window cannot combine two PDF pages.
     for (let i = 0; i < 128; i++) words.push("");
   }
-  return {words, positions};
+  return {words, positions, sentences, clauses, pages, pageRanges};
 }
 
+export type Span = {start: number; end: number};
 export type PassageIndex = ReturnType<typeof buildPassageIndex>;
 
 function nearest(hits: number[], pos: number) {
@@ -49,9 +67,9 @@ const mean = (xs: number[]) => xs.reduce((sum, x) => sum + x, 0) / Math.max(1, x
 
 export function passageSignals(index: PassageIndex, question: string, answers: string[]) {
   const {words, positions} = index;
-  const variants = answers.map(tokens);
+  const variants = answers.map(passageWords);
   const keys = variants.map(v => [...new Set(v.filter(content).map(root))]);
-  const q = [...new Set(tokens(question).filter(content).map(root))];
+  const q = [...new Set(passageWords(question).filter(content).map(root))];
   const hits = (key: string) => positions.get(key) ?? [];
   const weight = (key: string) => Math.log(1 + words.length / (1 + hits(key).length));
   const terms = q.filter(k => hits(k).length && !keys.every(v => v.includes(k)));

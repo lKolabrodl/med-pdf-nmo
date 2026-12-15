@@ -529,3 +529,80 @@ returned set, `meta.multiReview.suggested` is true. This signal never changes
 selection or hides the answer. It is not a probability of correctness.
 Missing metadata means the signal was unavailable. The original
 `confidence` remains available for callers that use it.
+
+## Context ranking for multi-answer questions (iteration 282)
+
+The default multi path now compares the earlier decision with a second
+ranking of complete sets. It applies to 3–10 distinct options with a
+minimum of two selected answers. Empty text, duplicate IDs, duplicate
+normalized labels, missing evidence and custom minimums have conservative
+fallbacks. A single-answer request never enters this path. Use the options
+of the low-level `predict` API to compare versions.
+
+- `multiContextRanker: false` keeps the passage model and enumeration
+  resolver from 208.
+- `multiPassageRanker: false` skips the whole set-ranking stage, including
+  the enumeration resolver.
+
+### Evidence for a set
+
+The two rankings share one page index, weakly cached by the page array.
+The index records word positions and ranges for pages, sentences and
+clauses. Page padding separates proximity windows. A second weak cache
+holds the prefix index, compact text and span lookups. Question-specific
+hit lists live for one request.
+
+Each candidate starts with the 58 passage features from 196. The new
+linear score uses 166 numeric inputs in total.
+
+| Additional inputs | Count | Information used |
+| --- | ---: | --- |
+| Aligned words | 24 | Phrase order, proximity to the question, distinctive words, weakest match and nearby options |
+| Character overlap | 20 | Compact exact matches, longest matched fragment and coverage at lengths 5, 9 and 15 |
+| Similarity between options | 20 | Stem and trigram overlap, shared subsequences, numeric slots and near-duplicates inside and across the set |
+| Common windows | 22 | Weakest and average member, competing options and question relevance at two distance scales |
+| Sentences and clauses | 22 | Shared mentions, question relevance in the current or previous sentence and clause boundaries |
+
+Start from uncommon words and project the center of the phrase. Compare
+exact words, shared stems and close Cyrillic prefixes at their expected
+positions on the same page. Discount displaced hits and terms repeated
+across the alternatives. Keep up to 128 mentions per option. Compare
+members and competitors at the same anchor using the best 40 windows at
+each of two distance scales, 12 and 48 tokens. The compact text view
+allows broken word spacing and preserves separators between digits.
+For per-option features, aggregate both the sum and the deviation from
+the question's option mean.
+
+### Choosing and reviewing the answer
+
+1. Keep the earlier decision as the incumbent. Its passage model runs
+   when at least one complete mention is present. Partial mentions can
+   also support the new ranking. Score each set of at least two options
+   by the dot product with the fixed context weights.
+2. Apply any explicit enumeration to both choices. Require a unique
+   winner and compare the scores of the resulting sets. Keep the incumbent
+   if a new member lacks a word match or a removed member has positive
+   structural evidence. A size change that removes members requires a
+   gain above ln(3). A swap or a pure addition needs a positive gain
+   above the numerical tie tolerance.
+3. Expanding a subset to every option requires a shared sentence with
+   strong aligned mentions of all options. Their centers must fall in
+   that sentence, each with a strict score of at least 0.8 and nonzero
+   local evidence for every retained term. Revert an earlier unsupported
+   full expansion to the initial subset unless that would discard a
+   structurally supported member. Reapply explicit enumeration constraints.
+4. Compute the normalized weight of the **returned** set in each available
+   ranking. Report their mean, or the sole available value, as
+   `meta.multiReview.support`. Values below 0.25 suggest review. This is
+   a relative score among competing sets. Flags do not change selection.
+   Per-option scores and the source evidence pipeline remain intact.
+
+The runtime imports only the frozen coefficients and numerical feature
+code. It requires no files from the training scripts, snapshots, question
+keys or split manifests. Training and validation are described in
+[evaluation.md](./evaluation.md).
+
+With fixed evidence and the same preliminary set, the ranking is designed
+to be independent of IDs and presentation order. The earlier heuristic
+can break an equal-score tie by input order. For this reason reversing
+all options before the entire pipeline can still change a decision.

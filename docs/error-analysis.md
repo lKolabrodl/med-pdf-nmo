@@ -524,3 +524,76 @@ group contains 39 of the 82 errors. Missing support must remain a separate
 state in any UI. Treating it as a confident answer would obscure an important
 failure mode. A future study could examine the quality of PDF text extraction
 and option mention coverage in that group on independent documents.
+
+<a id="multi-2026-12-15"></a>
+
+## Context ranking, iterations 209–297
+
+Count one error per incorrect set. Compare the number of selected
+members with the number in the key. A short set can also contain a wrong
+member. The equal-size column covers one or several wrong replacements.
+
+| Split | Too few, before → after | Too many, before → after | Wrong members at same size, before → after | Total errors |
+| --- | ---: | ---: | ---: | ---: |
+| Train, fitted | 90 → 41 | 65 → 58 | 68 → 49 | 223 → 148 |
+| Dev | 9 → 7 | 15 → 17 | 18 → 12 | 42 → 36 |
+| Historical holdout | 13 → 8 | 17 → 21 | 10 → 9 | 40 → 38 |
+| External | 29 → 22 | 18 → 16 | 35 → 25 | 82 → 63 |
+
+Of the 58 changed multi selections on holdout and external, 30 became
+exact, nine lost an exact match and 19 changed between incorrect sets.
+The table below compares the sizes of the **new and old predictions**.
+A size increase can also replace some existing members.
+
+| Effect | Smaller set, fixes / losses | Same size, fixes / losses | Larger set, fixes / losses |
+| --- | ---: | ---: | ---: |
+| Holdout | 2 / 0 | 3 / 3 | 5 / 5 |
+| External | 3 / 0 | 11 / 0 | 6 / 1 |
+
+On holdout, individual option recall rose from 93.86% to 95.40% while
+precision fell from 93.15% to 92.33%. The additional correct members
+often came with an extra option. Exact set accuracy rose by two questions,
+six short of the desired gain. Three of the six PDFs with multi questions
+improved, one was unchanged and two declined. Removing one PDF at a time
+changes the measured gain from −2.44 to +4.50 percentage points.
+
+On external, both option precision and recall improved (78.99% → 83.72%
+and 76.50% → 82.52%). The previous ranker lacked a support estimate for
+60 questions. The new path covered all 60, with 28 correct against the
+previous 21. Two external PDFs improved by 4 and 15 complete sets. The
+other two with multi questions were unchanged. External exact accuracy
+remains 55.32%, with 63 sets still wrong.
+
+### Review coverage
+
+The flag marks relative support below 0.25. Count a flag as useful here
+if the returned set is wrong. The predictor always returns its selection.
+
+| Split | With support / multi | Flagged | Incorrect among flagged | Unflagged or uncovered errors |
+| --- | ---: | ---: | ---: | ---: |
+| Dev | 156/156 | 18 | 9 | 27 |
+| Holdout | 153/154 | 16 | 12 | 26 |
+| External | 141/141 | 33 | 25 | 38 |
+
+On the 294 covered questions across the two transfer partitions, reviewing
+the 74 lowest support scores would encounter 51 errors. Reviewing the
+same number by original confidence would encounter 36. A missing flag
+does not establish that the answer is correct.
+
+The next independent check should include additional PDFs with complete
+multi keys, particularly documents with nearby lists and shared terms
+across choices. Split by PDF before measuring. A future study can test
+whether an added member belongs to the same clause or list under the
+same heading, using training groups to estimate the tradeoff between
+extra and missing members. No thresholds were fitted to these errors.
+
+### Input order
+
+Passes 295 and 297 reversed the presentation order and replaced answer
+IDs. With all upstream inputs fixed, neither the returned set nor the
+review flag changed on any of the 696 train and dev questions. Running
+from the original PDF with the new order changed 36 preliminary sets.
+The prior ranking changed 24 final sets. The context version changed
+eight, all on train, and two review flags. All eight changed sets involved
+ties and a different preliminary choice. One of them also had a different
+raw score. The observed end-to-end sensitivity remains a limitation.

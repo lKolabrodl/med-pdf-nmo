@@ -2422,3 +2422,482 @@ used source SHA-256 `7b72c7676e3cff20a20c885a4ab5fb3169cae4fdf88f4e8a9932de8e8fb
 All 921 tests passed on rerun with a 60-second per-test timeout after one
 architecture check exceeded five seconds under load. Vitest skipped 2,984
 fixture checks as configured. Typecheck and package and browser builds passed.
+
+<a id="multi-2026-12-15"></a>
+
+## Iterations 209–297 — multi-answer study, 2026-12-15
+
+[Краткий отчёт на русском](./experiments/2026-12-15-multi.ru.md) ·
+[Aggregate results](./experiments/2026-12-15-multi-results.json)
+
+Start at `c70682b`, manifest v8. The local validator found 48 distinct PDFs,
+2,936 keyed questions (991 multi), zero duplicate PDF groups and zero
+cross-split duplicate records. The requested gain is **five percentage
+points of exact set accuracy** from the current release of the algorithm.
+Historical holdout is 114/154, so the first qualifying count is 122/154.
+The overall held-out threshold remains 80%. No partial credit or exclusions
+based on confidence. Keep the existing train, dev, holdout and external groups.
+
+Compare candidate fits by excluding each whole train PDF in turn, including
+the fit for the incumbent. Use dev to check generalization before freezing
+the implementation. Keep holdout and external for the final paired comparison.
+These are historical regression sets, already reported in earlier iterations.
+Do not inspect their errors to design features or choose thresholds. Keep
+single-answer behavior and the per-option evidence scores fixed. Look for
+gains spread across documents, and check for losses on external.
+
+The cached pre-ranker control gives 317/540 on train with the deployed
+weights (in sample). Of 223 errors, 71 lack just one option, 39 have just
+one extra, and 54 require exactly one swap. The remainder require multiple
+edits. This motivates separate tests of set size and membership.
+
+The train-only fit reproduced all 58 frozen coefficients. All 21 train
+PDFs with multi questions were held out one at a time for the following
+comparisons. Each prediction uses a fit that excludes its own PDF. The
+first score picks the highest-scoring set directly (MAP). The second
+requires the existing log(3) advantage over the original heuristic set.
+Both retain the existing complete-mention gate. NLL is mean negative log
+likelihood of the keyed set under a softmax over all sets with at least
+two options. It measures ranking quality separately from the decision gate.
+
+| Pass | Train PDF cross-validation | MAP /540 | Gated /540 | NLL | Gated fixes / losses vs 209 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 209 | Current pairwise contrasts | 320 | 309 | 1.4851 | — |
+| 210 | Conditional likelihood over all sets, same 58 inputs, L2 = 2 | 322 | 309 | 1.4743 | 2 / 2 |
+| 211 | Add internal, external and cross-set similarity between option texts | 327 | 315 | 1.4452 | 12 / 6 |
+| 212 | 210 + longest compact text match and coverage of character windows unique to one answer | 332 | 321 | 1.4025 | 19 / 7 |
+| 213 | Combine 211 and 212 | 332 | 326 | 1.3915 | 24 / 7 |
+| 214 | 213 without the complete-mention gate (diagnostic) | 337 | 331 | 1.3915 | 29 / 7 |
+
+Character windows span 5, 9 and 15 characters. A page separator prevents
+cross-page matches. Competing options provide negative evidence when
+they differ in only part of a phrase. In 214, 45 previously unranked
+questions include just 12 correct control answers. Requiring at least
+some positive document match is still important for inference.
+
+The fresh dev control (`npm run eval`) reproduced all 523 records from
+208, including 423/523 overall and 114/156 multi. Its runtime and dataset
+provenance matched all three historical split reports. The offline dev
+replay checks pre-ranking scores and final selections, using the physical
+line snapshot for parallel enumerations.
+
+| Pass | Additional experiment, all multi rows | CV MAP | CV gated | CV NLL | Gated fixes / losses | Dev MAP | Dev gated |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 215 | 210 + positional alignment, rare and contrasting terms, local context | 334 | 319 | 1.4051 | 14 / 4 | — | — |
+| 216 | 214 + 215 | 346 | 335 | 1.3333 | 35 / 9 | 111 | 117 |
+
+The unrestricted 216 decision improved 17 train PDFs but lost three
+exact dev answers overall (five fixes and eight losses). The log(3) rule
+fixed four and broke one on dev. Dev NLL improved from 1.2137 to 1.0549.
+Retain the conservative decision as a reference. Directly changing the
+size of a plausible initial set needs stronger evidence.
+
+The fresh holdout control reproduced all 540 archived records, 463/540
+overall (85.74%) and 114/154 multi (74.03%). The control was checked for
+identity only.
+
+| Pass | Train PDF cross-validation, starting from 216 | MAP /540 | Gated /540 | NLL | Gated fixes / losses | Dev MAP / gated |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 217 | Support for members and alternatives in one shared local window | 361 | 354 | 1.2416 | 56 / 11 | 116 / 116 |
+| 218 | 217 + scorer families, evidence count and page diversity | 362 | 351 | 1.2367 | 55 / 13 | — |
+| 219 | 217 + common prefixes and suffixes around a single edit, relative polarity and numbers | 361 | 352 | 1.2216 | 58 / 15 | — |
+| 220 | 217 + minima, maxima and gaps of support across the selection boundary | 359 | 359 | 1.2492 | 58 / 8 | — |
+
+The unrestricted 217 ranker swaps options well (18 fixes and three
+losses on train CV, four fixes and no losses on dev). Deletions are
+less reliable on dev, with five fixes and eight losses. 218 and 219
+increase gated losses. 220 improves gated exact accuracy but also increases
+NLL. Examine how to change membership separately from set size.
+
+| Pass | Decision rule applied to 217 scores | CV /540 | CV fixes / losses | Dev /156 | Dev fixes / losses |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 221 | Preserve gated size, take best members at that size | 358 | 63 / 14 | 118 | 8 / 4 |
+| 222 | Change size if summed support for that size beats the heuristic size by 3:1 | 349 | 56 / 16 | — | — |
+| 223 | Accept the top-ranked set at equal size, otherwise keep the log(3) rule | 357 | 61 / 13 | 118 | 7 / 3 |
+| 224 | Use 222 for size, always choose the best members at that size | 353 | 61 / 17 | — | — |
+| 225 | 223 compared with the incumbent ranker instead of the earlier heuristic | 355 | 54 / 8 | 118 | 6 / 2 |
+
+225 limits regressions in both comparisons. Gating by the total mass for
+a given size in 222 and 224 tends to leave incomplete sets. The decision
+rule in 225 is the conservative reference for the next experiments.
+
+Fresh train evaluation confirmed 1,114/1,541 overall and 317/540 multi.
+All 540 multi selections and every raw score were identical to the replay
+with deployed weights. The external control is also identical to 208
+(222/332 overall and 59/141 multi). All four control reports have tag
+`i209`. No holdout or external cases entered the study.
+
+| Pass | Additional signals compared to 217 | CV MAP | CV gated | NLL | Gated fixes / losses |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 226 | Rare six-character fragments near a single answer and question | 358 | 346 | 1.2373 | 51 / 14 |
+| 227 | 226 + shared windows over matching character fragments | 365 | 356 | 1.2192 | 58 / 11 |
+
+227 gains only two gated sets over 217 and requires a second positional
+index. Keep the simpler version as a reference. Among 185 residual errors
+from 225, 58 are missing only one member and 34 have just one extra.
+
+### Sentence and decision experiments
+
+Use sentence boundaries and clause delimiters as a second view of an
+aligned answer. The first experiment adds the match to nearby question
+words and their ordered pairs, the distance to clause boundaries and
+support from other options in the same sentence. The second also measures
+set-level agreement inside each sentence.
+
+| Pass | Extension of 217 | CV MAP | CV gated | NLL | Dev MAP / gated | CV / dev with 225 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 228 | Per-option sentence and clause context | 377 | 361 | 1.2074 | 115 / 115 | 361 / 117 |
+| 229 | Also require joint sentence support features | 375 | 363 | 1.2060 | 110 / 115 | 363 / 117 |
+
+A replay of 225 on the other candidates yielded 353/540 with 218, 359
+with 219, 359 with 220, 352 with 226 and 360 with 227. Use 228 for the
+next comparison. Dev losses from the direct 228 decision concentrated in
+shrinking the selection (nine of ten losses). In a removal audit, four
+of seven lost train options and six of nine lost dev options had evidence
+scores over 15. Use the existing registry of trusted structural evidence
+types to protect positive, directly bound evidence, without adding score
+cutoffs for any particular type.
+
+| Pass | Rule on 228 vs incumbent | CV /540 | CV fixes / losses | Dev /156 | Dev fixes / losses |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 230 | Accept MAP unless it drops structurally supported options | 375 | 80 / 14 | 120 | 9 / 3 |
+| 231 | Also require log(3) for size changes | 360 | 55 / 4 | 119 | 7 / 2 |
+| 232 | As 231, exempt strict extensions of the existing set from the margin | 373 | 74 / 10 | 121 | 9 / 2 |
+| 233 | Allow same-size and extension changes, require both rankings to omit dropped members for other size changes | 365 | 68 / 12 | 120 | 8 / 2 |
+| 234 | 225, permit structural overrides only if both set scorers prefer the proposed set | 360 | 56 / 5 | 119 | 7 / 2 |
+
+232 gained in 18 train PDFs, lost in one, and gained in six dev PDFs with
+no net loss elsewhere on dev. Dev exact gain is 4.49 percentage points.
+Hold the decision rule fixed to test further evidence representations.
+
+### Ablations under decision 232
+
+No dev or transfer score is used for these ablations. The full model
+has 166 inputs. Use exact counts, changes to previously correct answers
+and NLL on excluded train PDFs.
+
+| Pass | Difference from 232 | Inputs | CV /540 | Fixed / lost | NLL |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 235 | Stronger L2 penalty (10) | 166 | 364 | 62 / 7 | 1.2216 |
+| 236 | Drop ordered, numeric and single-edit similarities | 154 | 369 | 71 / 11 | 1.1992 |
+| 237 | Drop original 28 option-level passage summaries from new scorer | 138 | 370 | 70 / 9 | 1.2014 |
+| 238 | Drop 24 aggregate alignment features, keep positions | 142 | 371 | 73 / 11 | 1.1999 |
+| 239 | Drop compact character coverage | 146 | 364 | 64 / 9 | 1.2535 |
+| 240 | Drop all inter-option text similarities | 146 | 355 | 57 / 11 | 1.2510 |
+| 241 | Drop shared windows | 144 | 353 | 56 / 12 | 1.2761 |
+| 242 | Add interactions between coverage, option length and local support | 196 | 370 | 72 / 11 | 1.2029 |
+| 243 | Add common prefix/suffix and replacement-slot contrasts | 186 | 371 | 74 / 12 | 1.1865 |
+| 244 | Add support differences with the closest competing options | 186 | 368 | 71 / 12 | 1.2015 |
+| 245 | Add frequency-discounted compactness and contrast gaps | 197 | 367 | 72 / 14 | 1.2070 |
+| 246 | Add agreement in length, capitalization, punctuation and digit use | 186 | 373 | 74 / 10 | 1.1955 |
+| 247 | Combine omissions 236, 237 and 238 | 102 | 371 | 69 / 7 | 1.1850 |
+| 248 | Combine omissions 236 and 238 | 130 | 371 | 73 / 11 | 1.1921 |
+| 249 | Drop aggregate alignment and ordered similarity | 138 | 371 | 73 / 11 | 1.1987 |
+| 250 | 247 + replacement-slot contrasts | 122 | 374 | 73 / 8 | 1.1642 |
+| 251 | 248 + replacement-slot contrasts | 150 | 372 | 75 / 12 | 1.1701 |
+
+The smallest model (247) scored 117/156 on dev, fixing seven and losing
+four. The strongest compact CV result (250) transferred poorly, 115/156
+with eight fixes and seven losses. Five losses involved adding options.
+The main model remains 232. The compact fit trades away dev accuracy for
+a small benefit in CV log likelihood.
+
+| Pass | Alternatives to 232 | CV /540 | Fixed / lost | NLL |
+| --- | --- | ---: | ---: | ---: |
+| 252 | Delimiters and conjunctions connecting an option with its neighbors | 371 | 72 / 10 | 1.1998 |
+| 253 | Strongest links inside and across each candidate list | 372 | 73 / 10 | 1.1820 |
+| 254 | Both direct and set-level list connections | 374 | 75 / 10 | 1.1833 |
+| 255 | Likelihood mixed with 5% uniform noise for uncertain labels | 372 | 72 / 9 | 1.2217 |
+| 256 | Normalize each contribution by log(number of sets) | 374 | 75 / 10 | 1.2108 |
+| 257 | Smooth inverse PDF size weighting | 366 | 68 / 11 | 1.2134 |
+| 258 | Pairwise logistic loss against local edits and swaps | 365 | 65 / 9 | 1.2354 |
+| 259 | Conditional likelihood restricted to the same edits and swaps | 369 | 68 / 8 | 1.2022 |
+
+The best of these ablations gives a one-question improvement over 232.
+Keep its simpler full-set objective and sentence features. Neither 254 nor
+256 provides a material reason to change the decision.
+
+### Guards and numeric representation
+
+| Pass | Guard on 232 | CV /540 | Fixed / lost | Dev /156 | Fixed / lost |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 260 | At least one aligned answer term in the document | 373 | 74 / 10 | 121 | 9 / 2 |
+| 261 | Also require a term match for every newly added option | 373 | 73 / 9 | 121 | 9 / 2 |
+| 262 | Also veto any addition with a mismatch or negation flag | 372 | 72 / 9 | 121 | 9 / 2 |
+| 263 | Retain separators between digits in compact comparison, with 261 | 374 | 74 / 9 | 120 | 9 / 3 |
+
+Retain 261. Mere absence of a full phrase need not prevent re-ranking.
+A complete absence of term support should prevent an addition. A generic
+mismatch tag in 262 may apply to an unrelated passage. Numeric separators
+changed features on 36 train and nine dev questions. Applied to 232 alone
+the result was 374/540 and 120/156, with 262 it was 373/540 and 120/156.
+Prefer 263 to joining decimals, ranges or neighboring numbers into the
+same digit string, despite losing one dev example.
+
+### Runtime integration and boundary checks
+
+264 ports 263 with explicit page bounds on every alignment and resolves
+tied candidate windows by document position. Rebuilding the 29 multi PDF
+snapshots reproduced all pre-ranking inputs for 696 multi questions. A
+fresh train-only fit reproduced both weight arrays exactly. The new score
+uses 166 numeric inputs. The measured context feature step, including
+per-PDF index construction, averaged 15.75 ms on train and 21.07 ms on dev
+during other evaluation jobs. This is separate from extracting the PDF
+and running the existing scorers.
+
+A synthetic neighboring-sentence example exposed a failure mode. If one
+sentence gives a short list and the next discusses other options, a
+broad window can link the whole page. Compare ways to restrict additions.
+
+| Pass | Guard | CV /540 | Fixed / lost | Dev /156 |
+| --- | --- | ---: | ---: | ---: |
+| 264 | Integrated page-bounded context | 374 | 74 / 9 | 120 |
+| 265 | Require a shared sentence for a new selection of every option | 376 | 74 / 7 | 120 |
+| 266 | Require a unique term if one exists among all alternatives | 372 | 71 / 8 | — |
+| 267 | Require a unique term among the proposed answers instead | 373 | 72 / 8 | — |
+| 268 | Require local evidence for every term in every addition | 355 | 52 / 6 | — |
+| 269 | 265 and 266 on pure extensions | 375 | 72 / 6 | — |
+| 270 | 265 and 268 on pure extensions unless advantage exceeds log(3) | 368 | 65 / 6 | — |
+
+265 prevents two losses without sacrificing a fix. Limit this guard to a
+new full set. Requiring all words of any added answer to match loses too
+many valid partial matches.
+
+The integrated `npm run eval` for 264 confirmed 429/523 overall and
+120/156 multi. Single-answer records match the control. Four follow-up
+experiments used the same train rankings. When the best proposal is
+blocked, 271 instead chooses the best permitted set (374/540, 75 fixes
+and ten losses). Requiring a log(3) advantage for the fallback in 272
+gives 375/540 (74 and eight). Filtering by support before the size rule
+in 273 yields 374/540 (74 and nine). Limiting fallback to decisive equal
+sizes in 274 duplicates 265 at 376/540. Keep the existing set on a veto.
+
+### Reviewing the actual returned set
+
+Use the same decisions as 265. AUC measures the ranking of correct versus
+incorrect sets. These calculations are for **all** multi questions,
+including partial matches. Use the context score where the older ranker
+lacks full mention evidence. The review signal has no effect on selection.
+
+| Pass | Relative weight of the returned set | CV AUC | Dev AUC | Dev errors in lowest 39 |
+| --- | --- | ---: | ---: | ---: |
+| 265 | New ranker | 0.8163 | 0.7382 | 15 |
+| 275 | Previous ranker where available | 0.7234 | 0.7509 | 17 |
+| 276 | Mean of normalized weights | 0.7872 | 0.7715 | 17 |
+| 277 | Normalize mean logits | 0.7880 | 0.7725 | 17 |
+| 278 | Minimum normalized weight | 0.7582 | 0.7662 | 16 |
+| 279 | New weight only if decision changed or old weight missing | 0.7553 | 0.6657 | 16 |
+| 280 | As 279, use mean logits for unchanged sets | 0.8023 | 0.7317 | 16 |
+
+Use 276 to keep two independent normalized assessments of the returned
+selection. It improves dev ranking over 265 with a small decrease in CV.
+The marginal difference from 277 is too small to justify another pass
+over the logits.
+
+The neighboring-sentence example can also arrive from the older passage
+ranker. In 281 restore the original heuristic subset when the earlier
+ranker broadened it to every option without support from one sentence.
+This gives 376/540 CV and 121/156 dev. In 282 exempt any restoration that
+would remove a positively supported structural member. This keeps 376/540
+CV and gives 120/156 dev. Retain the structural protection because table
+entries and numbered lists can span sentences. The new synthetic test
+checks both sources of a full-set expansion.
+
+The 282 train-only export was byte-identical to the installed coefficients
+(SHA-256 `8a502fc5f618bf4e16fa66ea89066d6b3b4884f0599321cd2b8a2bde8861b81b`).
+All 934 active tests passed, including 13 new synthetic tests. The 2,984
+fixture checks skipped by Vitest are evaluated separately by the split
+commands. The optional strict checks passed for the new modules and
+training code after adding explicit types to the snapshot reader.
+
+An order and identity audit repeated 696 train and dev decisions twice.
+It reversed all options and assigned new IDs, remapping the pre-ranker
+selection, evidence and any enumeration to the new IDs. There were zero
+set changes, zero review flag changes and a maximum absolute support
+difference of 6.7e-16. This checks both ranking stages with fixed upstream
+inputs. Earlier extraction and scoring stages are outside this audit.
+
+| Pass | Additional stability condition on 282 | CV /540 | Fixed / lost |
+| --- | --- | ---: | ---: |
+| 283 | Retain the incumbent when it has at least half the old weight | 368 | 65 / 6 |
+| 284 | 283 unless new support exceeds old support | 370 | 67 / 6 |
+| 285 | Require a gain above the old set's log odds | 370 | 68 / 7 |
+| 286 | Require positive combined logit gain on shared coverage | 363 | 56 / 2 |
+| 287 | Offset half of the previous logit loss | 367 | 61 / 3 |
+| 288 | Apply 283 only to strict subsets | 376 | 74 / 7 |
+
+The agreement conditions cost more fixes than they save. None warrants
+adding another threshold to the selector.
+
+| Pass | Conditional gradient trees on the same features | CV /540 | Fixed / lost | Mean set log loss |
+| --- | --- | ---: | ---: | ---: |
+| 289 | Linear fit plus 32 stumps | 374 | 70 / 5 | 1.20321 |
+| 290 | Linear fit plus 32 depth-two trees | 373 | 72 / 8 | 1.19268 |
+| 291 | 100 depth-two trees from zero | 353 | 55 / 11 | 1.26122 |
+
+Each tree used binned numeric features, a diagonal approximation for the
+conditional loss and a 0.1 learning rate. Neither extra interactions nor a
+tree-only model improved exact set selection. These were offline trials.
+
+### Freeze for the paired transfer check
+
+Keep pass 282, with 376/540 exact in grouped training replay and 120/156
+on dev. Its runtime SHA-256 is
+`7156bdeb4c5c82d6dd0a7a7dd4dc1f0c8258311eaf021c30f9d49c48dc8644ef`.
+No candidate has been scored on holdout or external in this cycle yet.
+Compare this one frozen version to 209, report both partitions separately
+and do not tune on their errors. Check for gains across PDFs, unchanged
+single decisions, the existing 80% overall holdout requirement and any
+external regression. The five-point multi goal requires at least 122/154
+on holdout, eight more complete sets than the control.
+
+
+### Paired results for frozen pass 282
+
+| Split | Control multi | Revised multi | Change in points | Fixed / lost | All questions before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Train (in sample) | 317/540 | 392/540 | +13.89 | 81 / 6 | 1,114 → 1,189 of 1,541 |
+| Dev | 114/156 | 120/156 | +3.85 | 9 / 3 | 423 → 429 of 523 |
+| Historical holdout | 114/154 | 116/154 | +1.30 | 10 / 8 | 463 → 465 of 540 |
+| External | 59/141 | 78/141 | +13.48 | 20 / 1 | 222 → 241 of 332 |
+
+Accept 282 as the default. Overall holdout reached 86.11% and
+`npm run eval:holdout` exited successfully. Holdout multi fell six exact
+sets short of the five-point objective. The combined transfer result is
+173 → 194 of 295 (+7.12 points). One large external PDF accounts for
+15 of the 21 net gains. Removing that PDF brings the gain down to
++3.09 points. A uniform five-point gain is not established.
+
+The four paired reports used identical question and PDF fingerprints.
+All 1,945 single records and all 2,936 raw and calibrated option score
+maps match the control. Every train and dev set matched offline replay.
+No holdout or external mistakes were used to revise the algorithm.
+
+### Additional checks after freezing
+
+292 will repeat five-fold grouped validation on training PDFs ten times.
+Each fold excludes four or five documents from both fits. Report every
+repetition to show sensitivity to the training groups. The runtime
+coefficients, selection logic and evaluation partitions remain fixed.
+
+
+| 292 round | Control /540 | Context /540 | Fixed / lost | Improved / worse PDFs |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 310 | 370 | 67 / 7 | 18 / 1 |
+| 2 | 308 | 370 | 68 / 6 | 19 / 0 |
+| 3 | 305 | 370 | 75 / 10 | 19 / 1 |
+| 4 | 307 | 376 | 75 / 6 | 19 / 0 |
+| 5 | 309 | 371 | 71 / 9 | 19 / 1 |
+| 6 | 314 | 368 | 64 / 10 | 17 / 1 |
+| 7 | 307 | 364 | 67 / 10 | 16 / 1 |
+| 8 | 314 | 375 | 70 / 9 | 17 / 2 |
+| 9 | 312 | 369 | 68 / 11 | 17 / 2 |
+| 10 | 305 | 366 | 69 / 8 | 19 / 0 |
+
+Mean paired gain was 11.26 points with a range of 10.00–12.78.
+Each round reused the same 540 training questions. Hashing the round
+number and group name only assigns a PDF to one of five folds. The group
+identifier never becomes an input feature.
+
+Fitting now opens only train case files. Development replay additionally
+opens dev case files. A temporary synthetic corpus test with all other
+files absent verified this restriction. Both sets of weights were
+reproduced. The context export matched the same SHA-256 as 282.
+
+293 repeats all four evaluations after updating TypeScript declarations
+to accept the enumeration resolver's existing `null` result. All 97 built
+JavaScript files were byte-identical to 282, including the three browser
+bundles. 294 repeats the four control runs with `multiContextRanker=false`
+to check that the previous behavior can be reproduced from the same
+source tree. Neither check changes any learned parameter.
+
+
+295 repeats 696 end-to-end train and dev predictions with reversed options,
+new IDs and neutral PDF cache keys. Unlike the earlier replay audit it
+also reruns extraction, retrieval and scoring. Compare the restored IDs
+with the 282 records. The test does not change predictions in production.
+
+296 is a training-only negative control for 292. In each repetition replace
+the context target with a uniformly sampled alternative of the same size,
+including the original set among the possibilities. Keep the older
+passage fit and the test keys unchanged. Use each round number as the
+initial state of the recurrence `s = (1664525 * s + 1013904223) >>> 0`.
+Use `s / 2**32` to select from the same-size candidates in mask order.
+Draw once per question in train manifest order and reuse that draw in the
+five folds. True and randomized fits exclude exactly the same PDFs.
+
+| Five-fold round | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | Mean /540 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 292 passage control | 310 | 308 | 305 | 307 | 309 | 314 | 307 | 314 | 312 | 305 | 309.1 |
+| 292 true targets | 370 | 370 | 370 | 376 | 371 | 368 | 364 | 375 | 369 | 366 | 369.9 |
+| 296 randomized members | 216 | 220 | 187 | 195 | 181 | 184 | 182 | 201 | 208 | 207 | 198.1 |
+
+The gain disappears when training preserves only the size of each target
+and breaks the link between features and correct members. This diagnostic
+cannot establish performance on independent PDFs. No randomized weights
+were exported.
+
+### Runtime and packaging checks
+
+The source CLI, built CLI, Node API and three browser bundles (modern,
+legacy and IIFE in Chrome) agreed on a changed dev prediction. Source
+passages were available and the largest support difference was below
+1e-15. An offline npm archive contained the five compiled context modules,
+with no fixtures, PDF files, training code or test files. The unpacked CLI
+returned identical JSON using an anonymous PDF copy and a request without
+keys. Node file reads were restricted to the package, dependencies, PDF
+and input. The PDF.js dependency required native canvas add-ons in this
+Node environment. Disabling native add-ons prevented PDF initialization.
+
+### Final reproducibility check
+
+The final TypeScript source fingerprint was
+`ba4a1a180b88b6e9508f0d0bbe3b85acb4dfb2fb6ae628bf3e38cc3ae114c492`.
+On all four splits, 293 reproduced every record, error and skip from 282.
+With just the context switch disabled, 294 reproduced all four control
+reports from 209. The only post-freeze runtime source edit was the nullable
+type annotation. All 2,936 score maps and 1,945 single records are identical
+across the two configurations. The complete run went from 604 to 706 of
+991 multi sets, **including** the training cases. Outside train the count
+rose from 287 to 314 of 451 (+5.99 points). This includes dev.
+
+`npm test` finished with 938 active tests passing and 2,984 fixture checks
+skipped as designed. The evaluation commands apply the corpus deduplication
+and key checks separately. The build, standard type check, scoped strict
+check and manifest validator passed. The optional project-wide strict
+check still reports 228 errors outside the affected modules.
+
+A timing replay used the built JavaScript with all 156 dev questions and
+the saved pre-ranking inputs. Each configuration ran once to populate the
+indexes and four more times, alternating order. All predictions matched
+the corresponding full evaluation. Warm mean set-ranking time was 0.66 ms
+for the control and 18.42 ms for the context version, with medians of
+0.49 and 12.00 ms and 95th percentiles of 1.12 and 58.41 ms. These local
+measurements omit PDF extraction, retrieval and the original scoring
+pipeline. Absolute timings depend on hardware and concurrent work.
+
+### 295 and 297 — order sensitivity
+
+295 compared full predictions under reversed input order, opaque option
+IDs and anonymous PDF cache keys against 282. Train went from 392 to
+391 exact sets (one fix, two losses, five changed wrong answers).
+All 156 dev sets stayed the same. In total 688/696 sets were identical.
+Four training questions had different raw scores. Support changed by
+more than 1e-10 on 32 train and five dev questions, and one review flag
+changed in each split.
+
+297 repeated the reversed run with both set models bypassed, then applied
+each ranking separately to the recovered scores and evidence. This
+separates sensitivity of the earlier selection from sensitivity of the
+new ranking. Among the 540 train records the initial heuristic changed
+31 sets, the previous passage selector changed 20 and the new selector
+changed eight. All eight also had a different initial selection and tied
+raw scores. Seven of the eight changed with both versions. None changed
+when the upstream inputs stayed fixed. The original set of coefficients
+and the existing upstream tie behavior are retained.
+
+On dev the initial selection changed on five questions. The previous
+selector changed four sets and went from 114/156 to 112/156. The new
+selector changed none and remained at 120/156. In total the reversal
+affected 24 of 696 sets under the control and eight under the new
+algorithm. No order-based rule was fitted to these examples.

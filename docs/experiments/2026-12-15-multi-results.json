@@ -1,0 +1,341 @@
+{
+  "date": "2026-12-15",
+  "iterations": {
+    "baseline": 209,
+    "chosen": 282,
+    "finalTypeCheck": 293,
+    "disabledComparison": 294,
+    "lastCheck": 297
+  },
+  "corpus": {
+    "version": 8,
+    "uniquePdfs": 48,
+    "questions": 2936,
+    "pdfFingerprint": "7d990701f1f6c6ef730783ff305c9905f893a3d0d85f04386d92149ac31200a2",
+    "caseFingerprint": "d4323e60a8e01fb20751e182349686a0ff7ecc3ca56af081e5c82f451a479b4c"
+  },
+  "runtime": {
+    "node": "v22.23.2",
+    "pdfjs": "5.7.284",
+    "control": "7b72c7676e3cff20a20c885a4ab5fb3169cae4fdf88f4e8a9932de8e8fbfa322",
+    "frozen": "7156bdeb4c5c82d6dd0a7a7dd4dc1f0c8258311eaf021c30f9d49c48dc8644ef",
+    "final": "ba4a1a180b88b6e9508f0d0bbe3b85acb4dfb2fb6ae628bf3e38cc3ae114c492",
+    "contextWeightsSha256": "8a502fc5f618bf4e16fa66ea89066d6b3b4884f0599321cd2b8a2bde8861b81b"
+  },
+  "primary": {
+    "metric": "Exact multi set, historical holdout",
+    "pointGoal": 5,
+    "requiredCorrect": 122,
+    "actualCorrect": 116,
+    "goalMet": false,
+    "overallHoldoutGate": 0.8,
+    "overallGateMet": true
+  },
+  "scope": "Only training documents entered the two fits. Dev informed selection. Both transfer sets are historical. The trained and type-checked versions compiled to identical JavaScript.",
+  "splits": {
+    "train": {
+      "pdfs": 25,
+      "all": {
+        "total": 1541,
+        "control": 1114,
+        "context": 1189
+      },
+      "single": {
+        "total": 1001,
+        "unchangedCorrect": 797
+      },
+      "multi": {
+        "total": 540,
+        "control": 317,
+        "context": 392,
+        "pointGain": 13.88889,
+        "fixed": 81,
+        "lost": 6,
+        "wrongToWrong": 34,
+        "netChangesByPdf": [-1, 0, 1, 1, 1, 1, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 6, 7, 8, 9, 9],
+        "leaveOnePdfOutPointGain": [13.2, 14.72],
+        "errorsBefore": {
+          "short": 90,
+          "extra": 65,
+          "sameSize": 68
+        },
+        "errorsAfter": {
+          "short": 41,
+          "extra": 58,
+          "sameSize": 49
+        },
+        "withReviewScore": 539,
+        "flagged": 81,
+        "errorsFlagged": 59
+      }
+    },
+    "dev": {
+      "pdfs": 9,
+      "all": {
+        "total": 523,
+        "control": 423,
+        "context": 429
+      },
+      "single": {
+        "total": 367,
+        "unchangedCorrect": 309
+      },
+      "multi": {
+        "total": 156,
+        "control": 114,
+        "context": 120,
+        "pointGain": 3.84615,
+        "fixed": 9,
+        "lost": 3,
+        "wrongToWrong": 13,
+        "netChangesByPdf": [0, 0, 0, 1, 1, 1, 1, 2],
+        "leaveOnePdfOutPointGain": [2.8, 4.88],
+        "errorsBefore": {
+          "short": 9,
+          "extra": 15,
+          "sameSize": 18
+        },
+        "errorsAfter": {
+          "short": 7,
+          "extra": 17,
+          "sameSize": 12
+        },
+        "withReviewScore": 156,
+        "flagged": 18,
+        "errorsFlagged": 9
+      }
+    },
+    "holdout": {
+      "pdfs": 9,
+      "all": {
+        "total": 540,
+        "control": 463,
+        "context": 465
+      },
+      "single": {
+        "total": 386,
+        "unchangedCorrect": 349
+      },
+      "multi": {
+        "total": 154,
+        "control": 114,
+        "context": 116,
+        "pointGain": 1.2987,
+        "fixed": 10,
+        "lost": 8,
+        "wrongToWrong": 6,
+        "netChangesByPdf": [-3, -2, 0, 1, 1, 5],
+        "leaveOnePdfOutPointGain": [-2.44, 4.5],
+        "errorsBefore": {
+          "short": 13,
+          "extra": 17,
+          "sameSize": 10
+        },
+        "errorsAfter": {
+          "short": 8,
+          "extra": 21,
+          "sameSize": 9
+        },
+        "withReviewScore": 153,
+        "flagged": 16,
+        "errorsFlagged": 12
+      }
+    },
+    "external": {
+      "pdfs": 5,
+      "all": {
+        "total": 332,
+        "control": 222,
+        "context": 241
+      },
+      "single": {
+        "total": 191,
+        "unchangedCorrect": 163
+      },
+      "multi": {
+        "total": 141,
+        "control": 59,
+        "context": 78,
+        "pointGain": 13.47518,
+        "fixed": 20,
+        "lost": 1,
+        "wrongToWrong": 13,
+        "netChangesByPdf": [0, 0, 4, 15],
+        "leaveOnePdfOutPointGain": [10, 14.07],
+        "errorsBefore": {
+          "short": 29,
+          "extra": 18,
+          "sameSize": 35
+        },
+        "errorsAfter": {
+          "short": 22,
+          "extra": 16,
+          "sameSize": 25
+        },
+        "withReviewScore": 141,
+        "flagged": 33,
+        "errorsFlagged": 25
+      }
+    }
+  },
+  "pooled": {
+    "holdoutAndExternal": {
+      "multi": 295,
+      "before": 173,
+      "after": 194,
+      "fixed": 30,
+      "lost": 9,
+      "pointGain": 7.11864,
+      "macroPercentByPdf": [68.77, 73.22],
+      "leaveOnePdfOutPointGain": [3.09, 9.52]
+    },
+    "devHoldoutAndExternal": {
+      "multi": 451,
+      "before": 287,
+      "after": 314,
+      "fixed": 39,
+      "lost": 12,
+      "pointGain": 5.9867,
+      "macroPercentByPdf": [71.83, 76.19],
+      "leaveOnePdfOutPointGain": [3.43, 7.35]
+    },
+    "allIncludingTraining": {
+      "multi": 991,
+      "before": 604,
+      "after": 706,
+      "fixed": 120,
+      "lost": 18,
+      "pointGain": 10.29263,
+      "macroPercentByPdf": [62.69, 72.85],
+      "leaveOnePdfOutPointGain": [9.78, 11.08]
+    }
+  },
+  "validation": {
+    "identical": {
+      "singles": 1945,
+      "perOptionScoreMaps": 2936,
+      "sameAsFrozen": 2936,
+      "sameAsControlWithFeatureOff": 2936
+    },
+    "groupExclusion": {
+      "pdfs": 21,
+      "total": 540,
+      "control": 309,
+      "context": 376,
+      "fixed": 74,
+      "lost": 7
+    },
+    "repeatedFiveFold": {
+      "totalPerRound": 540,
+      "control": [310, 308, 305, 307, 309, 314, 307, 314, 312, 305],
+      "context": [370, 370, 370, 376, 371, 368, 364, 375, 369, 366],
+      "randomizedMemberTargets": [216, 220, 187, 195, 181, 184, 182, 201, 208, 207]
+    },
+    "fixedEvidencePermutation": {
+      "cases": 696,
+      "changedSets": 0,
+      "changedReviewFlags": 0
+    },
+    "endToEndPermutation": {
+      "train": {
+        "n": 540,
+        "correct": 391,
+        "previous": 392,
+        "changedSet": 8,
+        "changedRaw": 4,
+        "changedFlag": 1,
+        "changedSupport": 32,
+        "fixes": 1,
+        "losses": 2
+      },
+      "dev": {
+        "n": 156,
+        "correct": 120,
+        "previous": 120,
+        "changedSet": 0,
+        "changedRaw": 0,
+        "changedFlag": 1,
+        "changedSupport": 5,
+        "fixes": 0,
+        "losses": 0
+      }
+    },
+    "devSetScoringTimeMs": {
+      "order": [
+        "control",
+        "context"
+      ],
+      "questions": 156,
+      "firstPass": [
+        {
+          "n": 156,
+          "mean": 1.83,
+          "median": 0.62,
+          "p95": 7.3,
+          "max": 61.62
+        },
+        {
+          "n": 156,
+          "mean": 21.62,
+          "median": 13.38,
+          "p95": 72.59,
+          "max": 135.06
+        }
+      ],
+      "warm": [
+        {
+          "n": 624,
+          "mean": 0.66,
+          "median": 0.49,
+          "p95": 1.12,
+          "max": 12.16
+        },
+        {
+          "n": 624,
+          "mean": 18.42,
+          "median": 12,
+          "p95": 58.41,
+          "max": 109.33
+        }
+      ]
+    },
+    "reversedInputsByStage": {
+      "train": {
+        "n": 540,
+        "correct": 391,
+        "previous": 392,
+        "changedSet": 8,
+        "changedRaw": 4,
+        "changedBase": 31,
+        "changedLegacy": 20,
+        "legacyCorrect": 316,
+        "legacyPrior": 317,
+        "common": 7,
+        "newSetChangeWithRawChange": 1,
+        "newSetChangeWithBaseChange": 8,
+        "newSetChangeWithRawTie": 8,
+        "baseChangedWithTie": 31,
+        "setChangedWithoutAnyUpstreamChange": 0,
+        "changedEvidence": 0
+      },
+      "dev": {
+        "n": 156,
+        "correct": 120,
+        "previous": 120,
+        "changedSet": 0,
+        "changedRaw": 0,
+        "changedBase": 5,
+        "changedLegacy": 4,
+        "legacyCorrect": 112,
+        "legacyPrior": 114,
+        "common": 0,
+        "newSetChangeWithRawChange": 0,
+        "newSetChangeWithBaseChange": 0,
+        "newSetChangeWithRawTie": 0,
+        "baseChangedWithTie": 5,
+        "setChangedWithoutAnyUpstreamChange": 0,
+        "changedEvidence": 0
+      }
+    }
+  }
+}

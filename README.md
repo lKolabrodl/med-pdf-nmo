@@ -22,19 +22,24 @@ The runtime is fully local and non-LLM. It does not use ChatGPT, OpenAI, Anthrop
 
 ## Current Accuracy
 
-These numbers come from the deduplicated local corpus: 45 PDF groups and 2,684 keyed cases. They are not a guarantee for a new PDF, but they are the current reference quality after the final full run.
+The December 2026 run used 48 distinct PDFs and 2,936 keyed questions
+from the local corpus (manifest v8). A single answer must match exactly.
+For a multi-answer question, one extra or missing option makes the whole
+set incorrect.
 
-| Dataset | Exact accuracy | Single-answer | Multi-answer exact set |
+| Dataset | Overall | Single answer | Exact multi set |
 | --- | ---: | ---: | ---: |
-| All keyed cases | `74.78%` (`2007/2684`) | `82.61%` (`1506/1823`) | `58.19%` (`501/861`) |
-| Train split | `69.37%` (`1069/1541`) | `78.92%` | `51.67%` |
-| Dev split | `79.35%` (`415/523`) | `83.92%` | `68.59%` |
-| Frozen holdout regression | `85.00%` (`459/540`) | `89.90%` | `72.73%` |
-| External transfer baseline | `80.00%` (`64/80`) | `88.41%` | `27.27%` |
+| Historical holdout | 86.11% (465/540) | 90.41% (349/386) | 75.32% (116/154) |
+| External | 72.59% (241/332) | 85.34% (163/191) | 55.32% (78/141) |
+| Dev | 82.03% (429/523) | 84.20% (309/367) | 76.92% (120/156) |
+| Train, in sample | 77.16% (1,189/1,541) | 79.62% (797/1,001) | 72.59% (392/540) |
+| All keyed questions, including train | 79.16% (2,324/2,936) | 83.19% (1,618/1,945) | 71.24% (706/991) |
 
-For `single`, only one exact selected answer is counted as correct. For `multi`, the selected set must exactly match the full expected set, so the metric is naturally stricter.
-
-The predictor was frozen before the two current external PDFs were added. Their first recorded result is `64/80`: `43/50` and `21/30` by PDF. No runtime rule was changed after reading these labels. The historical holdout remains a regression suite because its labels informed earlier development.
+PDF groups are disjoint. Both set models were fitted on train. Dev helped
+choose the design. Holdout and external had already been measured in past
+work. The context model was frozen before this comparison. It gained two
+exact sets on holdout and 19 on external. One external PDF accounted for
+15 of those gains, so performance on new PDFs remains uncertain.
 
 ## Installation
 
@@ -305,13 +310,16 @@ const result = await answerQuestion(pdfBuffer, {
 
 `selectedIds` will contain all selected answer IDs.
 
-In `multi` mode the selector intentionally returns at least two distinct answers
-when at least two variants are available. This lower-bound prior is part of the
-task contract: a multi-answer question normally requires more than one choice,
-all keyed multi cases in the validated local corpus contain at least two correct
-answers, and keeping the guard improves exact pass rate. The predictor still
-estimates whether additional answers should be included from PDF evidence; it
-does not read the expected cardinality or an answer key during inference.
+In `multi` mode the selector returns at least two distinct answers when
+available. With 3–10 distinct options, it compares candidate sets using
+the question, the option texts and their shared context in the PDF.
+The selected set can differ from the highest individually scored options.
+The runtime has no access to the expected answers or their count.
+
+When available, `result.meta.multiReview.suggested` flags a set for review
+if its relative support is below 0.25. Support is a comparison with other
+sets, so it should not be read as a probability of correctness. To compare
+with the prior algorithm, use `predict(input, {multiContextRanker: false})`.
 
 ## Low-Level Exports
 

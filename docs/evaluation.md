@@ -660,3 +660,103 @@ and reports the number of such questions.
 node --import tsx scripts/eval.ts --split holdout --report-tag i208
 node --import tsx scripts/review-results.ts .cache/eval/holdout-i196-results.json .cache/eval/holdout-i208-results.json
 ```
+
+<a id="multi-2026-12-15"></a>
+
+## Context ranking, iterations 209–297
+
+### Corpus and validation protocol
+
+The manifest v8 validator confirmed 48 unique PDFs, one verified alias,
+2,954 questions and 2,936 complete keys. The 18 unkeyed questions are
+excluded before prediction. There are 1,945 single and 991 multi keys.
+No question duplicates crossed a partition. Two records repeat within
+a partition. The original denominators, split membership and 0.80
+overall holdout threshold remain unchanged. Single cases require the
+one correct option. Multi cases require exactly the complete keyed set,
+irrespective of order. An abstaining ranking stage keeps the prior
+selection. All such cases and all review flags count in the denominator.
+
+| Split | PDFs with multi / total | Single exact | Multi control → context | Overall control → context |
+| --- | ---: | ---: | ---: | ---: |
+| Train, fitted on these PDFs | 21/25 | 797/1,001 | 317 → 392 of 540 | 72.29% → 77.16% |
+| Dev, used for selection | 8/9 | 309/367 | 114 → 120 of 156 | 80.88% → 82.03% |
+| Historical holdout | 6/9 | 349/386 | 114 → 116 of 154 | 85.74% → 86.11% |
+| External | 4/5 | 163/191 | 59 → 78 of 141 | 66.87% → 72.59% |
+
+Both set models use only training labels. The offline snapshot runs the
+predictor with set ranking disabled. Its records contain the prior choice,
+scores, evidence and any separately detected enumeration. No answer key
+is included. The fit reads only training files, joins keys offline and
+exports 166 numeric coefficients. It has no parameters for a particular
+word, option position, ID, PDF name or page number. Only the ordinary
+question, options and PDF enter inference.
+
+For the 21-fold comparison, refit **both** set models without the PDF
+being scored. Exact matches rose from 309 to 376 of 540 with 74 fixes
+and 7 losses. In ten five-fold repeats the gain ranged from 54 to 69
+sets. These checks cover the change to set ranking. The upstream scorers
+were held fixed and had previously been developed with these documents.
+Repeated experiments shared the same training groups. Dev was also used
+to choose the final implementation.
+
+Only the frozen choice from iteration 282 was compared with the control
+on holdout and external. Both had been studied in earlier work. On
+holdout, the requested five percentage points required 122/154. The
+result of 116/154 is +1.30 points. External reached 78/141, +13.48 points.
+Across those two partitions the question-weighted gain is 21/295 or
++7.12 points. The mean gain giving each of their ten multi PDFs equal
+weight is +4.45 points. Dropping one document at a time gives +3.09 to
++9.52 points for the pooled question-weighted gain. This sensitivity
+check does not refit the models. The small number of documents limits
+extrapolation. A fresh PDF collection is needed for a blind estimate.
+
+### Reproducing the study
+
+Run the corpus validator before fitting. Regenerate the snapshots when
+the upstream predictor, documents or questions change. To fit without
+reading dev files, add `--train-only` to the snapshot command and omit the
+last command below. Export always reads train only and writes to
+`.cache/multi-context/weights.ts`. It never overwrites the runtime file.
+
+```sh
+npm run dataset:validate
+node --import tsx scripts/multi-snapshot.ts --context
+node --import tsx scripts/multi-context-study.ts --export --verify --cv --group-check
+node --import tsx scripts/multi-context-study.ts --verify
+```
+
+To compare with the earlier selector from the same checkout, disable
+only the context stage. Use these commands for holdout and substitute
+`eval:external`, `eval:train` and `eval` for the other three partitions.
+PowerShell users can use `npm.cmd` and quote the standalone `'--'`.
+
+```sh
+npm run eval:holdout -- --config multiContextRanker=false --report-tag i294
+npm run eval:holdout -- --report-tag i293
+node --import tsx scripts/review-results.ts .cache/eval/holdout-i294-results.json .cache/eval/holdout-i293-results.json
+```
+
+Pass another control and candidate pair to pool disjoint partitions.
+The comparison rejects repeated PDF groups, altered question keys or
+modes, different corpus fingerprints and any change to single records.
+`changedScores` counts altered raw or calibrated per-option score maps.
+`pdfDeltas` lists the net change in correct sets for each PDF with multi
+questions. `dropOnePdfGain` gives the minimum and maximum changes in
+accuracy as fractions after removing one PDF at a time. Review metrics
+are computed only where the candidate exposes a support value.
+
+### Additional validation
+
+The two configurations reproduced the earlier control and the frozen
+candidate on all 2,936 keyed questions. Comparison includes the selected
+sets, raw and calibrated scores, confidence and review metadata within
+each configuration. The paired comparison between configurations had
+zero changes to the score maps and zero changes to single records.
+
+Pass 296 repeated the five-fold study after randomizing only the context
+training targets within each question at the original keyed size. With
+the same grouped exclusions and the original evaluation keys the mean
+dropped from 369.9 to 198.1 of 540. The retained set model uses only
+the original training labels. Full results are in the
+[aggregate report](./experiments/2026-12-15-multi-results.json).

@@ -3,6 +3,17 @@ import path from "node:path";
 import ts from "typescript";
 import {DATASET_ALIASES, DATASET_GROUPS, FROZEN_SPLIT_GROUPS} from "./dataset-manifest.js";
 
+type CaseInput = {question: string; variants: string[]; expected: string[]; type: "single" | "multi"};
+type DatasetCase = Omit<CaseInput, "type"> & {
+  id: string;
+  pdfGroup: string;
+  pdfPath: string;
+  caseFile: string;
+  mode: CaseInput["type"];
+  answers: {id: string; text: string}[];
+  expectedIds: string[];
+};
+
 export async function loadDataset(rootDir = process.cwd()) {
   const testDir = path.join(rootDir, "__test__");
   const entries = await fs.readdir(testDir, { withFileTypes: true });
@@ -29,8 +40,23 @@ export async function loadDataset(rootDir = process.cwd()) {
     aliases[alias] = canonical;
   }
   const groups = discoveredGroups.filter((group) => !aliases[group]);
+  return {groups, cases: await readGroupCases(testDir, groups), aliases};
+}
 
-  const cases = [];
+/** An offline fit may read only train case files. Development replay also needs dev. */
+export async function loadStudyCases({trainOnly = true, rootDir = process.cwd()} = {}) {
+  const train = new Set<string>(FROZEN_SPLIT_GROUPS.train);
+  const dev = new Set<string>(trainOnly ? [] : FROZEN_SPLIT_GROUPS.dev);
+  const excluded = [...FROZEN_SPLIT_GROUPS.holdout, ...FROZEN_SPLIT_GROUPS.external];
+  if (FROZEN_SPLIT_GROUPS.dev.some(group => train.has(group)) || excluded.some(group => train.has(group) || dev.has(group))) {
+    throw new Error("Overlapping study and evaluation groups");
+  }
+  const cases = await readGroupCases(path.join(rootDir, "__test__"), [...train, ...dev]);
+  return {train, dev, cases};
+}
+
+async function readGroupCases(testDir: string, groups: string[]) {
+  const cases: DatasetCase[] = [];
   for (const group of groups) {
     const groupDir = path.join(testDir, group);
     const filePath = path.join(groupDir, "cases.test.ts");
@@ -58,16 +84,16 @@ export async function loadDataset(rootDir = process.cwd()) {
       });
     });
   }
-  return {groups, cases, aliases};
+  return cases;
 }
 
-export function parseCasesSource(source, fileName = "cases.test.ts") {
+export function parseCasesSource(source: string, fileName = "cases.test.ts") {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const cases = [];
+  const cases: CaseInput[] = [];
 
-  function visit(node) {
+  function visit(node: ts.Node) {
     if (ts.isCallExpression(node) && node.expression.getText(file) === "runCase" && node.arguments.length === 1) {
-      cases.push(evaluateExpression(node.arguments[0], file));
+      cases.push(evaluateExpression(node.arguments[0], file) as CaseInput);
     }
     ts.forEachChild(node, visit);
   }
@@ -76,9 +102,9 @@ export function parseCasesSource(source, fileName = "cases.test.ts") {
   return cases;
 }
 
-function evaluateExpression(node, file) {
+function evaluateExpression(node: ts.Expression, file: ts.SourceFile): unknown {
   if (ts.isObjectLiteralExpression(node)) {
-    const value = {};
+    const value: Record<string, unknown> = {};
     for (const property of node.properties) {
       if (!ts.isPropertyAssignment(property)) continue;
       const key = property.name.getText(file).replace(/^['"]|['"]$/g, "");
@@ -102,11 +128,12 @@ function evaluateExpression(node, file) {
   throw new Error(`Unsupported literal in ${file.fileName}: ${node.getText(file).slice(0, 120)}`);
 }
 
-export function groupSplit(groups, { seed = 20260509, holdoutRatio = 0.2, devRatio = 0.2, frozen = true } = {}) {
+export function groupSplit(groups: readonly string[], {seed = 20260509, holdoutRatio = 0.2, devRatio = 0.2, frozen = true} = {}) {
   if (frozen) {
     const actual = [...groups].sort((a, b) => a.localeCompare(b, "en"));
     const missing = DATASET_GROUPS.filter((group) => !actual.includes(group));
-    const unexpected = actual.filter((group) => !DATASET_GROUPS.includes(group));
+    const known = new Set<string>(DATASET_GROUPS);
+    const unexpected = actual.filter((group) => !known.has(group));
     if (missing.length || unexpected.length) {
       throw new Error(
         `Dataset groups differ from the frozen split manifest. Missing: ${missing.join(", ") || "none"}; ` +
@@ -114,10 +141,10 @@ export function groupSplit(groups, { seed = 20260509, holdoutRatio = 0.2, devRat
       );
     }
     return {
-      train: new Set(FROZEN_SPLIT_GROUPS.train),
-      dev: new Set(FROZEN_SPLIT_GROUPS.dev),
-      holdout: new Set(FROZEN_SPLIT_GROUPS.holdout),
-      external: new Set(FROZEN_SPLIT_GROUPS.external),
+      train: new Set<string>(FROZEN_SPLIT_GROUPS.train),
+      dev: new Set<string>(FROZEN_SPLIT_GROUPS.dev),
+      holdout: new Set<string>(FROZEN_SPLIT_GROUPS.holdout),
+      external: new Set<string>(FROZEN_SPLIT_GROUPS.external),
       orderedGroups: [
         ...FROZEN_SPLIT_GROUPS.external,
         ...FROZEN_SPLIT_GROUPS.holdout,
@@ -133,10 +160,10 @@ export function groupSplit(groups, { seed = 20260509, holdoutRatio = 0.2, devRat
   const holdout = new Set(shuffled.slice(0, holdoutCount));
   const dev = new Set(shuffled.slice(holdoutCount, holdoutCount + devCount));
   const train = new Set(shuffled.slice(holdoutCount + devCount));
-  return { train, dev, holdout, external: new Set(), orderedGroups: shuffled };
+  return {train, dev, holdout, external: new Set<string>(), orderedGroups: shuffled};
 }
 
-function seededScore(value, seed) {
+function seededScore(value: string, seed: number) {
   let hash = seed >>> 0;
   for (let i = 0; i < value.length; i += 1) {
     hash ^= value.charCodeAt(i);

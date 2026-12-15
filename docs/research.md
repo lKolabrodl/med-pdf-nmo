@@ -634,3 +634,45 @@ alternatives. A single high-scoring excluded option can make the original
 score gap negative even when a set is well supported. The normalized set
 weight incorporates all competing combinations. It depends on option count
 and is intended for prioritizing human review. No coefficients were refitted.
+
+## Multi-answer context study, 2026-12-15
+
+The control missed one member in 71 training questions, included one
+extra in 39 and needed one replacement in 54. This made a single score
+cutoff a poor way to resolve all three patterns. We compared complete sets
+with the same retrieved evidence and measured exact matches on whole PDFs
+excluded from the two set-model fits.
+
+| Experiment | Exact sets /540 in grouped training replay | Observation |
+| --- | ---: | --- |
+| 209, pairwise logistic loss | 309 | Reference with a complete-mention gate |
+| 210, conditional log loss | 309 | Changing the objective alone made little difference |
+| 214, compact character matches and similarity among alternatives | 331 | Partial mentions can supply usable evidence |
+| 216, weighted positional alignment | 335 | Rare words help distinguish near-duplicate options |
+| 217, common windows | 354 | Compare the weakest member with competitors in the same passage |
+| 264, integrated evidence and decision rules | 374 | Same-size replacements and additions need different checks from deletions |
+| 282, protect structural matches and check full-set expansions | 376 | Retained for the transfer comparison |
+| 289–291, shallow boosted trees | 353–374 | Extra interactions did not improve exact selection |
+
+The linear fit uses a softmax over all admissible sets for one question.
+Subtracting the keyed feature vector from each candidate leaves the
+likelihood unchanged. This gives one loss term per question regardless
+of the number of options. An L2 penalty of 2 limits the coefficient norm.
+The offline Node.js trainer uses full-batch L-BFGS, ten curvature pairs,
+backtracking and at most 80 steps. Typed arrays suffice for the 13,128
+training candidates. This required no new dependency. Inference uses only
+the two exported vectors, local text operations and ordinary arithmetic.
+
+The grouped replay measures transfer of the set-ranking stage with fixed
+upstream scores. It was reused for model selection. The dev checks also
+informed the design. Neither is a blind estimate of quality on future
+documents. See the [iteration log](./iteration-log.md) for all variants,
+including discarded hypotheses and changes to the review signal.
+
+The post-freeze study in 292–297 also tested different training groups,
+randomized target membership at fixed size and reversed option order.
+The ten training partitions all favored the context ranking. Assigning
+random members erased the advantage. Reversing the inputs of the full
+pipeline changed eight of 540 training sets, down from twenty with the
+prior selector. All eight had changed preliminary selections and tied
+option scores. This leaves an upstream source of order dependence.

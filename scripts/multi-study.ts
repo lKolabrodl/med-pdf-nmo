@@ -1,48 +1,8 @@
-import {readFile, writeFile} from "node:fs/promises";
-import {groupSplit, loadDataset} from "./cases.js";
-import {buildPassageIndex, passageSignals} from "../src/predictor/multi-passages.js";
+import {writeFile} from "node:fs/promises";
+import {contrasts, fit, type Sample} from "./pairwise-preference.js";
+import {readMultiRows, type Row} from "./multi-replay.js";
 import {dot, features, preferredSet, same, subsets, type SetInput} from "../src/predictor/multi-ranking.js";
 import {SET_WEIGHTS} from "../src/predictor/multi-weights.js";
-import type {AnswerEvidenceDiagnostics} from "../src/predictor/types.js";
-
-type Row = SetInput & {group: string; gold: number[]};
-type Snapshot = {
-  texts: string[];
-  results: {
-    id: string;
-    rawScores: Record<string, number>;
-    selected: string[];
-    evidence: Record<string, AnswerEvidenceDiagnostics>;
-  }[];
-};
-
-async function data() {
-  const {cases, groups} = await loadDataset();
-  const {train, dev} = groupSplit(groups);
-  const rows: Row[] = [];
-  for (const group of process.argv.includes("--train-only") ? train : [...train, ...dev]) {
-    const relevant = cases.filter(r => r.pdfGroup === group && r.mode === "multi" && r.expectedIds.length);
-    if (!relevant.length) continue;
-    const {texts, results}: Snapshot = JSON.parse(await readFile(`.cache/multi-184/${group}.json`, "utf8"));
-    const index = buildPassageIndex(texts);
-    for (const r of relevant) {
-      const rec = results.find(item => item.id === r.id);
-      if (!rec) throw new Error(`Incomplete snapshot for ${group}`);
-      const {selected, rawScores, evidence} = rec;
-      const {items, pairs} = passageSignals(index, r.question, r.variants);
-      const ids = r.answers.map(a => a.id);
-      const inputs = items.map((item, i) => {
-        const id = ids[i];
-        const e = evidence[id];
-        return {...item, raw: rawScores[id], chosen: Number(selected.includes(id)), best: e.bestEvidenceScore,
-          sources: e.evidenceCount, shared: Number(Boolean(e.kindCounts.shared_multi_segment))};
-      });
-      const indexes = (set: string[]) => ids.flatMap((id, i) => set.includes(id) ? [i] : []);
-      rows.push({group, items: inputs, pairs, base: indexes(selected), gold: indexes(r.expectedIds)});
-    }
-  }
-  return {train: rows.filter(r => train.has(r.group)), dev: rows.filter(r => dev.has(r.group))};
-}
 
 function report(name: string, rows: Row[], predictions: number[][]) {
   const counts = {baseline: 0, correct: 0, changed: 0, fixed: 0, broken: 0, short: 0, extra: 0, members: 0};
@@ -70,29 +30,6 @@ function local(row: Row) {
   const other = items.map((_, i) => i).filter(i => !base.includes(i) && items[i].literal && items[i].neighbor > 0);
   if (chosen.length !== 1 || other.length !== 1 || near[other[0]] <= near[chosen[0]]) return base;
   return base.map(i => i === chosen[0] ? other[0] : i);
-}
-
-type Sample = {x: number[]; y: number; weight: number};
-function fit(samples: Sample[]) {
-  const d = samples[0].x.length;
-  const w = Array(d).fill(0);
-  const momentum = Array(d).fill(0);
-  const variance = Array(d).fill(0);
-  // Fixed training schedule. All features have bounded ranges or logarithmic scaling.
-  for (let t = 1; t <= 160; t++) {
-    const gradient = w.map(v => 2 * v);
-    for (const {x, y, weight} of samples) {
-      const error = (1 / (1 + Math.exp(-dot(w, x))) - y) * weight;
-      for (let k = 0; k < d; k++) gradient[k] += error * x[k];
-    }
-    for (let k = 0; k < d; k++) {
-      const g = gradient[k];
-      momentum[k] = 0.9 * momentum[k] + 0.1 * g;
-      variance[k] = 0.999 * variance[k] + 0.001 * g * g;
-      w[k] -= 0.06 * (momentum[k] / (1 - 0.9 ** t)) / (Math.sqrt(variance[k] / (1 - 0.999 ** t)) + 1e-8);
-    }
-  }
-  return w;
 }
 
 function membership(row: Row) {
@@ -125,17 +62,6 @@ function evaluate(name: string, train: Row[], dev: Row[], prepare: (row: Row) =>
   return {w, train: out, dev: validation, weights: {train: weights, dev: dev.map(() => w)}};
 }
 
-function contrasts(row: Row) {
-  const sets = subsets(row);
-  const gold = sets.find(s => same(s.members, row.gold));
-  if (!gold) return [];
-  const others = sets.filter(s => {
-    const edits = row.gold.filter(i => !s.members.includes(i)).length + s.members.filter(i => !row.gold.includes(i)).length;
-    return edits === 1 || (edits === 2 && s.members.length === row.gold.length);
-  });
-  return others.map(s => ({x: gold.x.map((v, i) => v - s.x[i]), y: 1, weight: row.items.length / others.length}));
-}
-
 function rankedSets(row: SetInput, w: number[]) {
   return subsets(row).map(s => ({members: s.members, value: dot(s.x, w)})).sort((a, b) => b.value - a.value);
 }
@@ -145,7 +71,7 @@ function bySet(row: SetInput, w: number[]) {
   return candidates.length && candidates[0].value !== candidates[1]?.value ? candidates[0].members : row.base;
 }
 
-const {train, dev} = await data();
+const {train, dev} = await readMultiRows({trainOnly: process.argv.includes("--train-only")});
 for (const [split, rows] of Object.entries({train, dev})) {
   if (!rows.length) continue;
   report("control/" + split, rows, rows.map(r => r.base));

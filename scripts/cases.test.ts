@@ -2,8 +2,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, it} from "vitest";
-import {loadDataset} from "./cases.js";
-import {DATASET_ALIASES} from "./dataset-manifest.js";
+import {loadDataset, loadStudyCases} from "./cases.js";
+import {DATASET_ALIASES, FROZEN_SPLIT_GROUPS} from "./dataset-manifest.js";
 
 const temporaryRoots: string[] = [];
 const fixture = 'runCase({question:"Synthetic question",variants:["One","Two"],expected:["One"],type:"single"});';
@@ -47,4 +47,24 @@ describe("verified dataset aliases", () => {
     await fs.writeFile(path.join(root, "__test__", alias, "cases.test.ts"), fixture.replace('expected:["One"]', 'expected:["Two"]'));
     await expect(loadDataset(root)).rejects.toThrow("differs");
   });
+});
+
+it("fits with only train case files present and can replay dev without any transfer files", async () => {
+  const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "nmo-alias-test-"));
+  temporaryRoots.push(rootDir);
+  async function writeGroups(groups: readonly string[]) {
+    for (const name of groups) {
+      const directory = path.join(rootDir, "__test__", name);
+      await fs.mkdir(directory, {recursive: true});
+      await fs.writeFile(path.join(directory, "cases.test.ts"), fixture);
+    }
+  }
+  const {train, dev} = FROZEN_SPLIT_GROUPS;
+  await writeGroups(train);
+  const fit = await loadStudyCases({rootDir});
+  expect(fit.cases.map(row => row.pdfGroup)).toEqual(train);
+  expect(fit.dev.size).toBe(0);
+  await writeGroups(dev);
+  const replay = await loadStudyCases({rootDir, trainOnly: false});
+  expect(replay.cases.map(row => row.pdfGroup)).toEqual([...train, ...dev]);
 });

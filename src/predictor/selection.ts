@@ -129,7 +129,7 @@ export class AnswerSelector {
       const {question, runtime} = context;
       const {pages} = runtime.pdfText;
       const match = config.parallelEnumeration ? parallelEnumeration(pages, question, calibrated.map(s => s.answer)) : null;
-      return {calibrated, ...multiDecision(calibrated, selected, question, pages, match)};
+      return {calibrated, ...multiDecision(calibrated, selected, question, pages, match, config.multiContextRanker)};
     }
     return { calibrated, selected };
   }

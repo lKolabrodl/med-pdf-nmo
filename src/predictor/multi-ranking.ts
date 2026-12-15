@@ -1,6 +1,8 @@
 import {normalizeForSearch} from "../normalize.js";
 import type {PdfPage} from "../pdf.js";
 import {buildPassageIndex, passageSignals, type PassageIndex} from "./multi-passages.js";
+import {allowRevision, contextSets, structuralSupport, type Candidate, type ContextSets} from "./multi-context/index.js";
+import {CONTEXT_WEIGHTS} from "./multi-context/weights.js";
 import {SET_WEIGHTS} from "./multi-weights.js";
 import type {EnumerationMatch} from "./parallel-enumerations.js";
 import type {AnswerScore} from "./types.js";
@@ -75,19 +77,19 @@ export function subsets(row: SetInput) {
   return sets;
 }
 
-function rankSets(row: SetInput, weights: number[]) {
-  return subsets(row).map(s => ({members: s.members, value: dot(s.x, weights)}))
+function rankSets(candidates: Candidate[], weights: number[]) {
+  return candidates.map(s => ({members: s.members, value: dot(s.x, weights)}))
     .sort((a, b) => b.value - a.value);
 }
 
-function choose(row: SetInput, ranked: ReturnType<typeof rankSets>) {
-  const baseline = ranked.find(s => same(s.members, row.base));
-  if (!baseline || ranked.length < 2 || ranked[0].value - ranked[1].value < 1e-9) return row.base;
-  return ranked[0].value - baseline.value > Math.log(3) ? ranked[0].members : row.base;
+function choose(base: number[], ranked: ReturnType<typeof rankSets>) {
+  const baseline = ranked.find(s => same(s.members, base));
+  if (!baseline || ranked.length < 2 || ranked[0].value - ranked[1].value < 1e-9) return base;
+  return ranked[0].value - baseline.value > Math.log(3) ? ranked[0].members : base;
 }
 
 export function preferredSet(row: SetInput, weights = SET_WEIGHTS): number[] {
-  return choose(row, rankSets(row, weights));
+  return choose(row.base, rankSets(subsets(row), weights));
 }
 
 /** Relative support among competing complete sets. This is not a calibrated probability. */
@@ -105,14 +107,61 @@ export type MultiDecision = {
   multiReview?: {support: number; suggested: boolean};
 };
 
+export type SetComparison = {
+  base: number[];
+  candidates: Candidate[];
+  complete: boolean;
+  context?: ContextSets;
+  structural: boolean[];
+  ids: string[];
+  match?: EnumerationMatch | null;
+};
+
+/** Apply an explicit enumeration before comparing the two possible final selections. */
+export function compareSets(input: SetComparison, passageWeights = SET_WEIGHTS, contextWeights = CONTEXT_WEIGHTS) {
+  const {base, candidates, complete, context, structural, ids, match} = input;
+  const legacy = complete ? rankSets(candidates, passageWeights) : [];
+  function constrained(members: number[]) {
+    if (!match) return {members, enumeration: undefined};
+    const revised = ids.flatMap((id, i) =>
+      match.include.includes(id) || (members.includes(i) && !match.exclude.includes(id)) ? [i] : []);
+    return same(members, revised) ? {members, enumeration: undefined} : {members: revised, enumeration: match};
+  }
+  const current = constrained(choose(base, legacy));
+  if (!context?.supported.some(Boolean)) return {...current, support: setSupport(legacy, current.members)};
+
+  const ranked = rankSets(context.candidates, contextWeights);
+  let choice = current;
+  if (ranked.length > 1 && ranked[0].value - ranked[1].value > 1e-9) {
+    const proposed = constrained(ranked[0].members);
+    const before = ranked.find(s => same(s.members, current.members));
+    const after = ranked.find(s => same(s.members, proposed.members));
+    if (before && after && allowRevision(current.members, proposed.members, after.value - before.value, context, structural)) {
+      choice = proposed;
+    }
+  }
+  // The earlier scorer can also extend a proper subset to every option.
+  if (choice.members.length === ids.length && base.length < ids.length && !context.sharedSentence &&
+    !choice.members.some(i => !base.includes(i) && structural[i])) {
+    choice = constrained(base);
+  }
+  // Assess the set actually returned, even when either ranking preferred a different set.
+  const first = setSupport(legacy, choice.members);
+  const second = setSupport(ranked, choice.members);
+  const support = first === undefined || second === undefined ? first ?? second : (first + second) / 2;
+  return {...choice, support};
+}
+
 /** Preserve individual evidence scores. Measure support for the set actually returned. */
 export function multiDecision(
-  scores: AnswerScore[], selected: string[], question: string, pages: PdfPage[], match?: EnumerationMatch,
+  scores: AnswerScore[], selected: string[], question: string, pages: PdfPage[], match?: EnumerationMatch | null,
+  useContext = true,
 ): MultiDecision {
   if (scores.length < 3 || scores.length > MAX_OPTIONS || selected.length < 2 || !pages.length) return {selected};
   const answers = scores.map(s => s.answer.text);
+  const ids = scores.map(s => s.answer.id);
   const labels = answers.map(normalizeForSearch);
-  if (labels.includes("") || new Set(labels).size !== scores.length) return {selected};
+  if (labels.includes("") || new Set(labels).size !== scores.length || new Set(ids).size !== ids.length) return {selected};
   let index = pageIndexes.get(pages);
   if (!index) {
     index = buildPassageIndex(pages.map(page => page.text));
@@ -130,20 +179,13 @@ export function multiDecision(
     sources: evidence.length,
     shared: Number(evidence.some(e => e.kind === "shared_multi_segment")),
   }));
-  if (!items.some(item => item.complete)) return {selected};
-  const row = {items, pairs: signals.pairs, base};
-  const ranked = rankSets(row, SET_WEIGHTS);
-  let chosen = choose(row, ranked);
-  let enumeration: EnumerationMatch | undefined;
-  if (match) {
-    const revised = scores.flatMap(({answer}, i) =>
-      match.include.includes(answer.id) || (chosen.includes(i) && !match.exclude.includes(answer.id)) ? [i] : []);
-    if (!same(chosen, revised)) {
-      chosen = revised;
-      enumeration = match;
-    }
-  }
-  const support = setSupport(ranked, chosen);
+  const complete = items.some(item => item.complete);
+  if (!complete && !useContext) return {selected};
+  const candidates = subsets({items, pairs: signals.pairs, base});
+  const context = useContext ? contextSets(index, question, answers, candidates) : undefined;
+  if (!complete && !context?.supported.some(Boolean)) return {selected};
+  const structural = scores.map(s => structuralSupport(s.evidence));
+  const {members: chosen, enumeration, support} = compareSets({base, candidates, complete, context, structural, ids, match});
   return {
     selected: chosen === base ? selected : chosen.map(i => scores[i].answer.id),
     ...(enumeration && {enumeration}),
